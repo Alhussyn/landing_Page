@@ -7,14 +7,23 @@
       { id: 'orbit-pant', name: 'Orbit Pant', price: 1290, colors: ['Void black', 'Graphite'], sizes: ['S', 'M', 'L', 'XL'], image: 'sources/Gemini_Generated_Image_p0gvpap0gvpap0gv.jpeg' }
     ],
     creative: [
-      { id: 'fold-4', name: 'Fold No. 4', price: 1750, colors: ['Chalk', 'Ink'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg' },
-      { id: 'loop-2', name: 'Loop No. 2', price: 2450, colors: ['Moss', 'Coal'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg' },
-      { id: 'signal-7', name: 'Signal No. 7', price: 860, colors: ['Milk', 'Signal red'], sizes: ['XS', 'S', 'M', 'L', 'XL'], image: 'sources/layer-z1-professional-e-commerce-t-shirt-photography-act.png' }
+      { id: 'fold-4', name: 'Fold No. 4', price: 450, colors: ['Ink', 'Chalk'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg', colorImages: { Ink: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg', Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg' } },
+      { id: 'loop-2', name: 'Loop No. 2', price: 480, colors: ['Chalk', 'Ink'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg', colorImages: { Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg', Ink: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg' } },
+      { id: 'signal-7', name: 'Signal No. 7', price: 425, colors: ['Ink', 'Chalk'], sizes: ['XS', 'S', 'M', 'L', 'XL'], image: 'sources/layer-z1-professional-e-commerce-t-shirt-photography-act.png', colorImages: { Ink: 'sources/layer-z1-professional-e-commerce-t-shirt-photography-act.png', Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg' } }
     ]
   };
   const products = catalog[shop] || [];
   const money = value => new Intl.NumberFormat('en-EG', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 }).format(value);
   let cart = JSON.parse(localStorage.getItem(`${shop}-cart`) || '[]');
+  // Keep a returning Creative shopper's saved bag aligned with the current prices and colour photos.
+  if (shop === 'creative') {
+    cart = cart.map(line => {
+      const product = products.find(item => item.id === line.id);
+      if (!product) return line;
+      const color = product.colors.includes(line.color) ? line.color : product.colors[0];
+      return { ...line, price: product.price, color, image: product.colorImages?.[color] || product.image };
+    });
+  }
   let active = null;
   const save = () => localStorage.setItem(`${shop}-cart`, JSON.stringify(cart));
   const esc = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
@@ -54,14 +63,16 @@
   }
   function openProduct(product) {
     active = product;
-    document.querySelector('.product-dialog').innerHTML = `<button class="icon-button close-product" aria-label="Close">×</button><div class="product-image"><img src="${product.image}" alt="${esc(product.name)}"/></div><div class="product-info"><p class="eyebrow">Limited / locally delivered</p><h2>${esc(product.name)}</h2><p class="product-price">${money(product.price)}</p><p class="product-copy">A considered piece designed to move easily through the everyday.</p><fieldset><legend>Color <span class="selected-color">${esc(product.colors[0])}</span></legend><div class="options colors">${product.colors.map((color, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-color="${esc(color)}">${esc(color)}</button>`).join('')}</div></fieldset><fieldset><legend>Size</legend><div class="options sizes">${product.sizes.map((size, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-size="${size}">${size}</button>`).join('')}</div></fieldset><button class="add-button">Add to bag <span>${money(product.price)}</span></button><p class="secure-note">Secure payments via Paymob · Cards · Wallets</p></div>`;
+    const initialColor = product.colors[0];
+    const initialImage = product.colorImages?.[initialColor] || product.image;
+    document.querySelector('.product-dialog').innerHTML = `<button class="icon-button close-product" aria-label="Close">×</button><div class="product-image"><img src="${initialImage}" alt="${esc(product.name)} in ${esc(initialColor)}"/></div><div class="product-info"><p class="eyebrow">Limited / locally delivered</p><h2>${esc(product.name)}</h2><p class="product-price">${money(product.price)}</p><p class="product-copy">A considered piece designed to move easily through the everyday.</p><fieldset><legend>Color <span class="selected-color">${esc(initialColor)}</span></legend><div class="options colors">${product.colors.map((color, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-color="${esc(color)}"><i class="color-chip color-${color.toLowerCase()}" aria-hidden="true"></i>${esc(color)}</button>`).join('')}</div></fieldset><fieldset><legend>Size</legend><div class="options sizes">${product.sizes.map((size, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-size="${size}">${size}</button>`).join('')}</div></fieldset><button class="add-button">Add to bag <span>${money(product.price)}</span></button><p class="secure-note">Secure payments via Paymob · Cards · Wallets</p></div>`;
     show(productModal);
   }
   function addActive() {
     const color = document.querySelector('[data-color].selected')?.dataset.color;
     const size = document.querySelector('[data-size].selected')?.dataset.size;
     const existing = cart.find(line => line.id === active.id && line.color === color && line.size === size);
-    if (existing) existing.quantity += 1; else cart.push({ ...active, color, size, quantity: 1 });
+    if (existing) existing.quantity += 1; else cart.push({ ...active, image: active.colorImages?.[color] || active.image, color, size, quantity: 1 });
     renderCart(); closeAll(); show(drawer);
   }
   function checkout() {
@@ -81,7 +92,13 @@
     try {
       const response = await fetch('/api/payments/intention', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cart, customer: data }) });
       const result = await response.json();
-      if (!response.ok || !result.checkoutUrl) throw new Error(result.message || 'We could not start the payment.');
+      if (!response.ok) throw new Error(result.message || 'We could not start the payment.');
+      if (result.demo) {
+        cart = []; renderCart();
+        paymentState('success', 'Order received — demo mode.', `Your reference is ${result.reference}. No real payment was taken.`);
+        return;
+      }
+      if (!result.checkoutUrl) throw new Error(result.message || 'We could not start the payment.');
       paymentState('pending', 'Waiting for Paymob.', 'A secure payment window will open now. Your order stays pending until the provider verifies it.');
       window.setTimeout(() => { window.location.assign(result.checkoutUrl); }, 700);
     } catch (error) { paymentState('failed', 'Something interrupted the payment.', error.message, true); }
@@ -90,7 +107,7 @@
     const card = event.target.closest('.product-card'); if (card && !event.target.closest('a')) { openProduct(products.find(item => item.id === card.dataset.product)); return; }
     if (event.target.closest('.bag')) { show(drawer); return; }
     if (event.target === layer || event.target.closest('.close-cart, .close-product, .close-checkout')) { closeAll(); return; }
-    const option = event.target.closest('.option'); if (option) { option.parentElement.querySelectorAll('.option').forEach(el => el.classList.remove('selected')); option.classList.add('selected'); const label = document.querySelector('.selected-color'); if (option.dataset.color && label) label.textContent = option.dataset.color; return; }
+    const option = event.target.closest('.option'); if (option) { option.parentElement.querySelectorAll('.option').forEach(el => el.classList.remove('selected')); option.classList.add('selected'); const label = document.querySelector('.selected-color'); if (option.dataset.color && label) { label.textContent = option.dataset.color; const image = document.querySelector('.product-image img'); const colorImage = active?.colorImages?.[option.dataset.color]; if (image && colorImage) { image.src = colorImage; image.alt = `${active.name} in ${option.dataset.color}`; } } return; }
     if (event.target.closest('.add-button')) { addActive(); return; }
     if (event.target.closest('.checkout-button')) { checkout(); return; }
     if (event.target.closest('.retry-button')) { checkout(); return; }

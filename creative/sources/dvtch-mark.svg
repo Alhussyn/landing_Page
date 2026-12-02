@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+  <path d="M33 28H83C117 28 137 51 137 80S117 132 83 132H33" stroke="white" stroke-width="12" stroke-linecap="square"/>
+  <path d="M33 63H76M33 97H76" stroke="white" stroke-width="12" stroke-linecap="square"/>
+  <path d="M33 63V97" stroke="white" stroke-width="12"/>
+</svg>

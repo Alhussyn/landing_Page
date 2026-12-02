@@ -6,7 +6,7 @@ const app = express();
 const orders = new Map();
 const catalog = {
   'voltage-blazer': 2190, 'signal-top': 790, 'orbit-pant': 1290,
-  'fold-4': 1750, 'loop-2': 2450, 'signal-7': 860
+  'fold-4': 450, 'loop-2': 480, 'signal-7': 425
 };
 const required = ['PAYMOB_SECRET_KEY', 'PAYMOB_PUBLIC_KEY', 'PAYMOB_CARD_INTEGRATION_ID', 'PAYMOB_WALLET_INTEGRATION_ID', 'PAYMOB_HMAC_SECRET', 'APP_BASE_URL'];
 
@@ -32,11 +32,16 @@ function verifyPaymobHmac(payload, received) {
 }
 app.post('/api/payments/intention', async (req, res) => {
   try {
-    if (!configured()) return res.status(503).json({ message: 'Payments are not configured yet. Add Paymob test credentials to .env.' });
     const { cart, customer = {} } = req.body;
     const amount = orderAmount(cart), firstName = clean(customer.firstName), lastName = clean(customer.lastName), email = clean(customer.email), phone = clean(customer.phone), address = clean(customer.address);
     if (!firstName || !lastName || !email || !phone || !address) throw new Error('Please complete your delivery details.');
     const reference = `ORD-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+    // Local demo mode deliberately skips Paymob. Never enable this in production.
+    if (!configured() && process.env.DEMO_PAYMENT_MODE === 'true') {
+      orders.set(reference, { reference, amount, status: 'successful', demo: true });
+      return res.json({ reference, demo: true });
+    }
+    if (!configured()) return res.status(503).json({ message: 'Payments are not configured yet. Add Paymob test credentials to .env.' });
     const integrations = [number(process.env.PAYMOB_CARD_INTEGRATION_ID), number(process.env.PAYMOB_WALLET_INTEGRATION_ID)].filter(Boolean);
     const response = await fetch('https://accept.paymob.com/v1/intention/', {
       method: 'POST', headers: { Authorization: `Token ${process.env.PAYMOB_SECRET_KEY}`, 'Content-Type': 'application/json' },
