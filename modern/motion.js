@@ -24,3 +24,11 @@
     const follow = () => { x += (tx - x) * .12; y += (ty - y) * .12; trail.style.transform = `translate(${x}px, ${y}px)`; requestAnimationFrame(follow); }; follow();
   }
 })();
+
+const commerceStyles = document.createElement('link');
+commerceStyles.rel = 'stylesheet';
+commerceStyles.href = '../commerce.css';
+document.head.append(commerceStyles);
+const commerceScript = document.createElement('script');
+commerceScript.src = '../commerce.js';
+document.body.append(commerceScript);
