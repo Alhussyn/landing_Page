@@ -1,1 +1,106 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifying your order</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101010;color:#fff;font-family:Arial,sans-serif}.card{max-width:440px;padding:48px;text-align:center}.loader{width:42px;height:42px;border:2px solid #444;border-top-color:#fff;border-radius:50%;margin:auto;animation:r 1s linear infinite}.check{width:74px;height:74px;margin:0 auto 22px;border-radius:50%;background:#e5ff6d;color:#151515;display:grid;place-items:center;font-size:38px;box-shadow:0 0 0 10px rgba(229,255,109,.08);animation:pop .65s cubic-bezier(.17,.89,.32,1.49)}.check:before{content:'✓'}.particles{height:0}.particles i{position:absolute;width:6px;height:6px;background:#e5ff6d;border-radius:50%;animation:burst 1s ease-out both}.particles i:nth-child(1){margin:-18px 0 0 -60px}.particles i:nth-child(2){margin:-60px 0 0 34px}.particles i:nth-child(3){margin:-8px 0 0 70px}@keyframes r{to{transform:rotate(360deg)}}@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}@keyframes burst{to{transform:translateY(-24px);opacity:0}}</style></head><body><main class="card"><div class="loader"></div><p>SECURE PAYMENT</p><h1>We’re verifying your payment.</h1><p id="status">Please don’t close this window. Your order is not confirmed until Paymob’s verified callback reaches us.</p></main><script>const ref=new URLSearchParams(location.search).get('ref');let attempts=0;async function poll(){try{const r=await fetch('/api/orders/'+encodeURIComponent(ref));const o=await r.json();if(o.status==='successful'){document.querySelector('.card').innerHTML='<div class="check"></div><div class="particles"><i></i><i></i><i></i></div><p>ORDER CONFIRMED</p><h1>Payment successful</h1><p>Thank you. We have received your order.</p>';return}if(o.status==='failed'){document.querySelector('.card').innerHTML='<p>PAYMENT NOT COMPLETED</p><h1>We could not confirm your payment.</h1><p>Please return to your bag and try again.</p>';return}}catch{}if(++attempts<40)setTimeout(poll,3000);else document.getElementById('status').textContent='Still waiting for verification. Please contact support with your order reference.'}poll()</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DVTCH — Payment Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/transaction-ui.css" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #141816;
+      font-family: 'DM Sans', system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <main id="result-card" class="tx-card" aria-live="polite"></main>
+
+  <script src="/assets/js/transaction-ui.js"></script>
+  <script>
+    (() => {
+      const card = document.getElementById('result-card');
+      const txUI = window.DVTCHTransactionUI;
+      const ref = new URLSearchParams(window.location.search).get('ref');
+
+      if (!ref) {
+        txUI.render(card, {
+          stage: 'failed',
+          title: 'Missing Order Reference',
+          subtitle: 'We could not locate a payment reference in this return URL.',
+          failureReason: 'Missing order reference parameter.'
+        });
+        return;
+      }
+
+      txUI.render(card, {
+        stage: 'processing',
+        title: 'Verifying Your Paymob Payment',
+        subtitle: 'Please wait while our backend verifies Paymob’s signed HMAC callback. Orders are never confirmed before verification.'
+      });
+
+      let attempts = 0;
+      async function poll() {
+        try {
+          const response = await fetch('/api/orders/' + encodeURIComponent(ref));
+          const order = await response.json();
+
+          if (order.status === 'successful' && order.verified) {
+            localStorage.removeItem('dvtch-cart');
+            txUI.render(card, {
+              stage: 'successful',
+              title: 'Payment Verified & Order Confirmed',
+              subtitle: 'Thank you for shopping with DVTCH. Your payment has been verified by our backend.',
+              order
+            });
+            return;
+          }
+
+          if (response.status === 404 || order.status === 'unknown') {
+            txUI.render(card, {
+              stage: 'failed',
+              title: 'Order Reference Not Found',
+              subtitle: 'We could not find a matching order for this reference. Please return to checkout to start a new order.',
+              failureReason: 'Unknown order reference: ' + ref
+            });
+            return;
+          }
+
+          if (order.status === 'failed') {
+            txUI.render(card, {
+              stage: 'failed',
+              title: 'Payment Not Completed',
+              subtitle: 'Paymob did not approve this transaction. You may return to checkout and try again safely.',
+              failureReason: order.failureReason || 'Transaction declined or cancelled.'
+            });
+            return;
+          }
+        } catch {
+          // Keep polling until max attempts
+        }
+
+        attempts += 1;
+        if (attempts < 40) {
+          window.setTimeout(poll, 2500);
+        } else {
+          txUI.render(card, {
+            stage: 'failed',
+            title: 'Verification Timed Out',
+            subtitle: 'We have not yet received a confirmed callback for your order.',
+            failureReason: 'Order reference: ' + ref + '. Please contact support before retrying.'
+          });
+        }
+      }
+
+      poll();
+    })();
+  </script>
+</body>
+</html>

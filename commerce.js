@@ -1,120 +1,690 @@
 (() => {
-  const shop = document.body.dataset.shop || (document.body.classList.contains('theme-modern') ? 'modern' : 'creative');
-  const catalog = {
-    modern: [
-      { id: 'voltage-blazer', name: 'Voltage Blazer', price: 2190, colors: ['Electric blue', 'Void black'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_xkcgd1xkcgd1xkcg (1).jpeg' },
-      { id: 'signal-top', name: 'Signal Top', price: 790, colors: ['Hyper pink', 'Cloud'], sizes: ['XS', 'S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_nyertonyertonyer.jpeg' },
-      { id: 'orbit-pant', name: 'Orbit Pant', price: 1290, colors: ['Void black', 'Graphite'], sizes: ['S', 'M', 'L', 'XL'], image: 'sources/Gemini_Generated_Image_p0gvpap0gvpap0gv.jpeg' }
-    ],
-    creative: [
-      { id: 'fold-4', name: 'Fold No. 4', price: 450, colors: ['Ink', 'Chalk'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg', colorImages: { Ink: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg', Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg' } },
-      { id: 'loop-2', name: 'Loop No. 2', price: 480, colors: ['Chalk', 'Ink'], sizes: ['S', 'M', 'L'], image: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg', colorImages: { Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg', Ink: 'sources/Gemini_Generated_Image_lxbuqnlxbuqnlxbu (1).jpeg' } },
-      { id: 'signal-7', name: 'Signal No. 7', price: 425, colors: ['Ink', 'Chalk'], sizes: ['XS', 'S', 'M', 'L', 'XL'], image: 'sources/layer-z1-professional-e-commerce-t-shirt-photography-act.png', colorImages: { Ink: 'sources/layer-z1-professional-e-commerce-t-shirt-photography-act.png', Chalk: 'sources/Gemini_Generated_Image_r1b2f5r1b2f5r1b2 (1).jpeg' } }
-    ]
+  const cfg = window.DVTCH_CONFIG;
+  if (!cfg) {
+    console.error('DVTCH_CONFIG is missing. Ensure config/store-config.js is loaded before commerce.js.');
+    return;
+  }
+
+  const CART_KEY = 'dvtch-cart';
+  const CHECKOUT_URL = '/checkout/';
+  const { product, pricing, policies, brand } = cfg;
+
+  const esc = value =>
+    String(value ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  const formatEGP = value => `${Number(value).toLocaleString('en-US')} EGP`;
+
+  const getColor = colorIdOrName =>
+    product.colors.find(
+      c => c.id === String(colorIdOrName || '').toLowerCase() || c.name.toLowerCase() === String(colorIdOrName || '').toLowerCase()
+    ) || product.colors[0];
+
+  function loadCart() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter(line => line && line.id === product.id)
+        .map(line => {
+          const colorObj = getColor(line.colorId || line.color);
+          const size = product.sizes.includes(line.size) ? line.size : product.sizes[1];
+          const quantity = Math.max(1, Math.min(10, Number.parseInt(line.quantity, 10) || 1));
+          return {
+            id: product.id,
+            name: product.name,
+            colorId: colorObj.id,
+            color: colorObj.name,
+            displayName: colorObj.displayName,
+            size,
+            quantity,
+            originalPrice: pricing.originalPrice,
+            price: pricing.finalPrice,
+            image: colorObj.images[0].src
+          };
+        });
+    } catch {
+      return [];
+    }
+  }
+
+  let cart = loadCart();
+  const state = {
+    selectedColorId: product.colors[0].id,
+    selectedSize: 'M'
   };
-  const products = catalog[shop] || [];
-  const money = value => new Intl.NumberFormat('en-EG', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 }).format(value);
-  let cart = JSON.parse(localStorage.getItem(`${shop}-cart`) || '[]');
-  // Keep a returning Creative shopper's saved bag aligned with the current prices and colour photos.
-  if (shop === 'creative') {
-    cart = cart.map(line => {
-      const product = products.find(item => item.id === line.id);
-      if (!product) return line;
-      const color = product.colors.includes(line.color) ? line.color : product.colors[0];
-      return { ...line, price: product.price, color, image: product.colorImages?.[color] || product.image };
+
+  function saveCart() {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  }
+
+  function showToast(message) {
+    let toast = document.querySelector('.ec-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'ec-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      document.body.append(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+    window.clearTimeout(showToast._timer);
+    showToast._timer = window.setTimeout(() => toast.classList.remove('is-visible'), 2400);
+  }
+
+  function icons(name) {
+    const map = {
+      shield: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+      truck: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
+      eye: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      refresh: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>',
+      zoom: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>',
+      menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>'
+    };
+    return map[name] || '';
+  }
+
+  // Reusable multi-image interactive product studio controller
+  function mountProductExperience(container, { initialColorId, isModal = false } = {}) {
+    if (!container) return;
+    let colorObj = getColor(initialColorId || state.selectedColorId);
+    let size = state.selectedSize;
+    let imageIndex = 0;
+
+    function buildMarkup() {
+      const images = colorObj.images;
+      const current = images[imageIndex] || images[0];
+      return `
+        <div class="gallery-stage-wrap">
+          <div class="gallery-main-frame" data-gallery-swipe>
+            <div class="gallery-top-badges">
+              <span class="ec-badge ec-badge-discount">-${pricing.discountPercent}% OFF · Save ${formatEGP(pricing.savingsPerUnit)}</span>
+              <span class="ec-badge ec-badge-angle" data-angle-label>${esc(current.label)}</span>
+            </div>
+            <img class="gallery-main-img" src="${esc(current.src)}" alt="${esc(current.alt)}" />
+            <button type="button" class="gallery-nav-btn gallery-nav-prev" data-gallery-prev aria-label="Previous image">‹</button>
+            <button type="button" class="gallery-nav-btn gallery-nav-next" data-gallery-next aria-label="Next image">›</button>
+            <div class="gallery-bottom-bar">
+              <span class="gallery-counter" data-gallery-counter>${String(imageIndex + 1).padStart(2, '0')} / ${String(images.length).padStart(2, '0')}</span>
+              <button type="button" class="gallery-zoom-hint" data-gallery-zoom aria-label="Zoom image">${icons('zoom')} Zoom</button>
+            </div>
+          </div>
+          <div class="gallery-thumbs" role="listbox" aria-label="${esc(colorObj.name)} gallery thumbnails">
+            ${images
+              .map(
+                (img, idx) => `
+              <button type="button" class="gallery-thumb ${idx === imageIndex ? 'is-active' : ''}" data-thumb-idx="${idx}" aria-label="View ${esc(img.label)}" aria-selected="${idx === imageIndex}">
+                <img src="${esc(img.src)}" alt="${esc(img.alt)}" loading="lazy" />
+              </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div class="studio-info-panel">
+          <p class="studio-eyebrow">${esc(product.eyebrow)}</p>
+          <h2 class="studio-title">${esc(product.name)}</h2>
+          <p class="studio-subtitle">${esc(product.subtitle)}</p>
+
+          <div class="pricing-box">
+            <div class="pricing-main-row">
+              <strong class="price-final">${formatEGP(pricing.finalPrice)}</strong>
+              <del class="price-original">${formatEGP(pricing.originalPrice)}</del>
+              <span class="price-discount-pill">-${pricing.discountPercent}% OFF</span>
+            </div>
+            <div class="pricing-delivery-line">
+              <span>Nationwide Egypt Delivery: <strong>${formatEGP(pricing.deliveryFee)}</strong></span>
+              <span>Total with delivery: <strong>${formatEGP(pricing.singleItemTotal)}</strong></span>
+            </div>
+          </div>
+
+          <p class="studio-description">${esc(product.description)}</p>
+
+          <div class="control-group">
+            <div class="control-head">
+              <label>Color: <strong data-selected-color-name>${esc(colorObj.name)}</strong></label>
+              <span data-selected-color-badge>${esc(colorObj.displayName)} · ${colorObj.images.length} photos</span>
+            </div>
+            <div class="color-pills" role="radiogroup" aria-label="Select hoodie color">
+              ${product.colors
+                .map(
+                  c => `
+                <button type="button" class="color-pill ${c.id === colorObj.id ? 'is-selected' : ''}" data-color-id="${esc(c.id)}" role="radio" aria-checked="${c.id === colorObj.id}">
+                  <span class="color-dot" style="background:${esc(c.swatch)};border-color:${esc(c.swatchBorder)}"></span>
+                  <span class="color-pill-meta">
+                    <span class="color-pill-name">${esc(c.name)}</span>
+                    <span class="color-pill-count">${c.images.length} views</span>
+                  </span>
+                </button>`
+                )
+                .join('')}
+            </div>
+            <p class="tone-note" data-tone-note>${esc(colorObj.toneNote)}</p>
+          </div>
+
+          <div class="control-group">
+            <div class="control-head">
+              <label>Size: <strong data-selected-size>${esc(size)}</strong></label>
+              <button type="button" class="size-guide-trigger" data-open-size-guide>Size Guide (cm)</button>
+            </div>
+            <div class="size-pills" role="radiogroup" aria-label="Select size">
+              ${product.sizes
+                .map(
+                  s => `
+                <button type="button" class="size-pill ${s === size ? 'is-selected' : ''}" data-size-value="${esc(s)}" role="radio" aria-checked="${s === size}">${esc(s)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="cta-stack">
+            <button type="button" class="ec-btn ec-btn-primary" data-action-add>
+              <span>Add to Bag</span>
+              <strong>${formatEGP(pricing.finalPrice)} →</strong>
+            </button>
+            <button type="button" class="ec-btn ec-btn-accent" data-action-buy>
+              <span>Buy Now · Nationwide Delivery</span>
+              <strong>${formatEGP(pricing.singleItemTotal)} →</strong>
+            </button>
+          </div>
+
+          <ul class="studio-highlights">
+            ${product.highlights.map(h => `<li>${esc(h)}</li>`).join('')}
+          </ul>
+
+          <div class="mini-trust-strip">
+            <div class="mini-trust-pill">Paymob Verified<br/>Cards & Wallets</div>
+            <div class="mini-trust-pill">20 EGP Flat<br/>All 27 Governorates</div>
+            <div class="mini-trust-pill">Inspection<br/>Per Delivery Policy</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateStageImage(nextIdx) {
+      const images = colorObj.images;
+      imageIndex = (nextIdx + images.length) % images.length;
+      const current = images[imageIndex];
+      const imgEl = container.querySelector('.gallery-main-img');
+      const labelEl = container.querySelector('[data-angle-label]');
+      const counterEl = container.querySelector('[data-gallery-counter]');
+      if (imgEl) {
+        imgEl.classList.add('is-switching');
+        window.setTimeout(() => {
+          imgEl.src = current.src;
+          imgEl.alt = current.alt;
+          imgEl.classList.remove('is-switching');
+        }, 120);
+      }
+      if (labelEl) labelEl.textContent = current.label;
+      if (counterEl) counterEl.textContent = `${String(imageIndex + 1).padStart(2, '0')} / ${String(images.length).padStart(2, '0')}`;
+      container.querySelectorAll('.gallery-thumb').forEach((btn, idx) => {
+        const active = idx === imageIndex;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+
+    function selectColor(nextColorId) {
+      colorObj = getColor(nextColorId);
+      imageIndex = 0;
+      if (!isModal) state.selectedColorId = colorObj.id;
+      renderWidget();
+    }
+
+    function renderWidget() {
+      if (isModal) {
+        container.innerHTML =
+          '<button type="button" class="icon-button close-product" aria-label="Close product modal">×</button>' +
+          buildMarkup();
+      } else {
+        container.innerHTML = `<div class="dvtch-studio-shell">${buildMarkup()}</div>`;
+      }
+    }
+
+    let touchStartX = 0;
+    container.addEventListener('touchstart', e => {
+      if (e.target.closest('[data-gallery-swipe]')) touchStartX = e.changedTouches[0].clientX;
+    }, { passive: true });
+    container.addEventListener('touchend', e => {
+      if (!touchStartX || !e.target.closest('[data-gallery-swipe]')) return;
+      const delta = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = 0;
+      if (Math.abs(delta) > 40) updateStageImage(imageIndex + (delta < 0 ? 1 : -1));
+    }, { passive: true });
+
+    container.addEventListener('click', e => {
+      const colorBtn = e.target.closest('[data-color-id]');
+      if (colorBtn) {
+        selectColor(colorBtn.dataset.colorId);
+        return;
+      }
+      const sizeBtn = e.target.closest('[data-size-value]');
+      if (sizeBtn) {
+        size = sizeBtn.dataset.sizeValue;
+        if (!isModal) state.selectedSize = size;
+        container.querySelectorAll('[data-size-value]').forEach(el => {
+          const active = el.dataset.sizeValue === size;
+          el.classList.toggle('is-selected', active);
+          el.setAttribute('aria-checked', String(active));
+        });
+        const sizeLabel = container.querySelector('[data-selected-size]');
+        if (sizeLabel) sizeLabel.textContent = size;
+        return;
+      }
+      const thumbBtn = e.target.closest('[data-thumb-idx]');
+      if (thumbBtn) {
+        updateStageImage(Number(thumbBtn.dataset.thumbIdx));
+        return;
+      }
+      if (e.target.closest('[data-gallery-prev]')) {
+        updateStageImage(imageIndex - 1);
+        return;
+      }
+      if (e.target.closest('[data-gallery-next]')) {
+        updateStageImage(imageIndex + 1);
+        return;
+      }
+      if (e.target.closest('[data-gallery-zoom]') || e.target.classList.contains('gallery-main-img')) {
+        const current = colorObj.images[imageIndex];
+        openLightbox(current.src, current.alt, `${colorObj.displayName} — ${current.label}`);
+        return;
+      }
+      if (e.target.closest('[data-open-size-guide]')) {
+        openSizeGuide();
+        return;
+      }
+      if (e.target.closest('[data-action-add]')) {
+        addToCart(colorObj, size, { openDrawer: true });
+        return;
+      }
+      if (e.target.closest('[data-action-buy]')) {
+        addToCart(colorObj, size, { openDrawer: false });
+        window.location.assign(CHECKOUT_URL);
+      }
+    });
+
+    renderWidget();
+    return { selectColor };
+  }
+
+  // Render inline studio mount if present on the storefront
+  const inlineStudioMount = document.querySelector('[data-dvtch-studio]');
+  const inlineController = inlineStudioMount ? mountProductExperience(inlineStudioMount, { isModal: false }) : null;
+
+  // Render 4-Colorway showcase grid if present
+  const colorwayMount = document.querySelector('[data-dvtch-colorways]');
+  if (colorwayMount) {
+    colorwayMount.innerHTML = product.colors
+      .map(
+        c => `
+      <article class="colorway-card reveal is-visible" data-colorway-card="${esc(c.id)}">
+        <div class="colorway-media">
+          <img src="${esc(c.images[0].src)}" alt="${esc(c.images[0].alt)}" loading="lazy" />
+          <span class="colorway-media-tag">${esc(c.badge)} · ${c.images.length} Photos</span>
+          <button type="button" class="colorway-quick-btn" data-quick-view="${esc(c.id)}" aria-label="Inspect ${esc(c.name)} gallery">+</button>
+        </div>
+        <div class="colorway-body">
+          <div class="colorway-title-row">
+            <h3>${esc(c.displayName)}</h3>
+            <span class="colorway-swatch" style="background:${esc(c.swatch)};border-color:${esc(c.swatchBorder)}" title="${esc(c.name)}"></span>
+          </div>
+          <div class="colorway-price-row">
+            <strong>${formatEGP(pricing.finalPrice)}</strong>
+            <del>${formatEGP(pricing.originalPrice)}</del>
+            <span class="save-tag">-${pricing.discountPercent}%</span>
+          </div>
+        </div>
+      </article>`
+      )
+      .join('');
+  }
+
+  // Render Trust & Configurable Policies section if mount exists
+  const trustMount = document.querySelector('[data-dvtch-trust]');
+  if (trustMount) {
+    trustMount.innerHTML = `
+      <div class="trust-inner">
+        <div class="trust-head">
+          <div>
+            <p class="studio-eyebrow">Built on Clarity & Confidence</p>
+            <h2>Egyptian Checkout,<br/>Transparent Terms.</h2>
+          </div>
+          <a class="ec-btn ec-btn-ghost" style="width:auto" href="${CHECKOUT_URL}">Go to Checkout <span>→</span></a>
+        </div>
+        <div class="trust-grid">
+          ${policies.trustHighlights
+            .map(
+              item => `
+            <article class="trust-card">
+              <div class="trust-icon">${icons(item.icon)}</div>
+              <h3>${esc(item.title)}</h3>
+              <p>${esc(item.summary)}</p>
+            </article>`
+            )
+            .join('')}
+        </div>
+        <div class="policy-tabs-wrap">
+          <div class="policy-tab-buttons" role="tablist" aria-label="Store Policies">
+            <button type="button" class="policy-tab-btn is-active" data-policy-tab="delivery" role="tab" aria-selected="true">Delivery & Inspection</button>
+            <button type="button" class="policy-tab-btn" data-policy-tab="returns" role="tab" aria-selected="false">Return & Exchange</button>
+            <button type="button" class="policy-tab-btn" data-policy-tab="support" role="tab" aria-selected="false">Customer Support</button>
+          </div>
+          <div class="policy-panel" data-policy-panel="delivery">
+            <h3>${esc(policies.deliveryPolicy.heading)}</h3>
+            <p><strong>${esc(policies.deliveryPolicy.feeLabel)}.</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</p>
+            <p>${esc(policies.deliveryPolicy.inspectionClause)}</p>
+            <ul class="policy-list">
+              ${policies.deliveryPolicy.points.map(pt => `<li>${esc(pt)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="policy-panel" data-policy-panel="returns" hidden>
+            <h3>${esc(policies.returnExchangePolicy.heading)}</h3>
+            <p>${esc(policies.returnExchangePolicy.configurableNote)}</p>
+            <ul class="policy-list">
+              ${policies.returnExchangePolicy.points.map(pt => `<li>${esc(pt)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="policy-panel" data-policy-panel="support" hidden>
+            <h3>${esc(policies.support.heading)}</h3>
+            <p>${esc(policies.support.responseTarget)}</p>
+            <div class="support-grid">
+              <div class="support-box"><small>Support Hours</small><strong>${esc(policies.support.availability)}</strong></div>
+              <div class="support-box"><small>Email</small><a href="mailto:${esc(policies.support.email)}">${esc(policies.support.email)}</a></div>
+              <div class="support-box"><small>Official Channels</small><div style="display:flex;gap:12px;flex-wrap:wrap">${policies.support.social
+                .map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)} ↗</a>`)
+                .join('')}</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    trustMount.addEventListener('click', e => {
+      const tab = e.target.closest('[data-policy-tab]');
+      if (!tab) return;
+      const key = tab.dataset.policyTab;
+      trustMount.querySelectorAll('[data-policy-tab]').forEach(btn => {
+        const active = btn.dataset.policyTab === key;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+      trustMount.querySelectorAll('[data-policy-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.policyPanel !== key;
+      });
     });
   }
-  let active = null;
-  const save = () => localStorage.setItem(`${shop}-cart`, JSON.stringify(cart));
-  const esc = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
 
-  document.querySelectorAll('.product-card').forEach((card, index) => {
-    const product = products[index]; if (!product) return;
-    card.dataset.product = product.id;
-    card.querySelector('h3').insertAdjacentHTML('afterend', `<strong class="price">${money(product.price)}</strong>`);
-    card.querySelector('button').setAttribute('aria-label', `View ${product.name}`);
-  });
+  // Inject shared Cart Drawer, Quick-View Product Modal, Info Modal, and Mobile Nav Drawer
+  const header = document.querySelector('.site-header');
+  if (header) {
+    const bagBtn = header.querySelector('.bag');
+    if (bagBtn && !header.querySelector('.header-actions')) {
+      const actions = document.createElement('div');
+      actions.className = 'header-actions';
+      bagBtn.parentNode.insertBefore(actions, bagBtn);
+      actions.append(bagBtn);
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'mobile-menu-btn';
+      menuBtn.setAttribute('aria-label', 'Open navigation menu');
+      menuBtn.innerHTML = icons('menu');
+      actions.append(menuBtn);
+    }
+    window.addEventListener(
+      'scroll',
+      () => header.classList.toggle('is-scrolled', window.scrollY > 18),
+      { passive: true }
+    );
+  }
+
+  const navLinksHtml = Array.from(document.querySelectorAll('.site-header nav a'))
+    .map(a => `<a href="${esc(a.getAttribute('href') || '#')}">${esc(a.textContent)}</a>`)
+    .join('');
+
   const shell = document.createElement('div');
   shell.innerHTML = `
-    <div class="commerce-layer" aria-live="polite"></div>
+    <div class="commerce-layer" aria-hidden="true"></div>
+    <nav class="mobile-nav-drawer" aria-label="Mobile navigation" aria-hidden="true">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-family:var(--ec-font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase">${esc(brand.name)} MENU</strong>
+        <button type="button" class="icon-button close-commerce" aria-label="Close menu">×</button>
+      </div>
+      ${navLinksHtml}
+      <a href="${CHECKOUT_URL}">Checkout (${formatEGP(pricing.singleItemTotal)})</a>
+      <div class="drawer-meta">${esc(brand.fullName)} · Nationwide Egypt Delivery 20 EGP</div>
+    </nav>
     <aside class="cart-drawer" aria-label="Shopping bag" aria-hidden="true">
-      <div class="drawer-head"><div><p class="eyebrow">Your selection</p><h2>Bag <span class="cart-count">0</span></h2></div><button class="icon-button close-cart" aria-label="Close bag">×</button></div>
+      <div class="drawer-head">
+        <div>
+          <p class="studio-eyebrow" style="margin:0">Your Selection</p>
+          <h2>Bag (<span class="cart-count">0</span>)</h2>
+        </div>
+        <button type="button" class="icon-button close-commerce" aria-label="Close bag">×</button>
+      </div>
       <div class="cart-items"></div>
-      <div class="cart-empty"><p>Your bag is waiting for something good.</p><button class="text-button close-cart">Keep browsing</button></div>
-      <div class="cart-total"><div><span>Subtotal</span><strong class="subtotal">EGP 0</strong></div><small>Taxes and delivery are calculated at checkout.</small><button class="checkout-button">Secure checkout <b>→</b></button></div>
+      <div class="cart-empty">
+        <p>Your bag is currently empty. Choose one of our four hoodie colorways to begin.</p>
+        <button type="button" class="ec-btn ec-btn-primary close-commerce">Explore Colorways <span>→</span></button>
+      </div>
+      <div class="cart-total">
+        <div class="cart-summary-row"><span>Original Value</span><del class="cart-original-sub">0 EGP</del></div>
+        <div class="cart-summary-row"><span>25% Launch Discount</span><strong class="savings cart-savings">-0 EGP</strong></div>
+        <div class="cart-summary-row"><span>Subtotal</span><strong class="cart-subtotal">0 EGP</strong></div>
+        <div class="cart-summary-row"><span>Nationwide Egypt Delivery</span><strong>${formatEGP(pricing.deliveryFee)}</strong></div>
+        <div class="cart-summary-row total"><span>Total</span><strong class="cart-grand-total">0 EGP</strong></div>
+        <a class="ec-btn ec-btn-accent" href="${CHECKOUT_URL}"><span>Proceed to Secure Checkout</span><strong>→</strong></a>
+      </div>
     </aside>
-    <section class="product-modal" role="dialog" aria-modal="true" aria-label="Product details" aria-hidden="true"><div class="product-dialog"></div></section>
-    <section class="checkout-modal" role="dialog" aria-modal="true" aria-label="Secure checkout" aria-hidden="true"><div class="checkout-dialog"></div></section>`;
+    <section class="product-modal" role="dialog" aria-modal="true" aria-label="Product quick view" aria-hidden="true">
+      <div class="product-dialog"></div>
+    </section>
+    <section class="info-modal" role="dialog" aria-modal="true" aria-label="Information dialog" aria-hidden="true">
+      <div class="info-dialog"></div>
+    </section>
+  `;
   document.body.append(shell);
-  const layer = document.querySelector('.commerce-layer'), drawer = document.querySelector('.cart-drawer'), productModal = document.querySelector('.product-modal'), checkoutModal = document.querySelector('.checkout-modal');
-  const lock = value => document.body.classList.toggle('commerce-open', value);
-  const closeAll = () => { drawer.classList.remove('is-open'); productModal.classList.remove('is-open'); checkoutModal.classList.remove('is-open'); layer.classList.remove('is-active'); lock(false); };
-  const show = target => { closeAll(); target.classList.add('is-open'); layer.classList.add('is-active'); lock(true); };
+
+  const layer = shell.querySelector('.commerce-layer');
+  const mobileDrawer = shell.querySelector('.mobile-nav-drawer');
+  const cartDrawer = shell.querySelector('.cart-drawer');
+  const productModal = shell.querySelector('.product-modal');
+  const productDialog = shell.querySelector('.product-dialog');
+  const infoModal = shell.querySelector('.info-modal');
+  const infoDialog = shell.querySelector('.info-dialog');
+
+  function closeAll() {
+    [mobileDrawer, cartDrawer, productModal, infoModal].forEach(el => {
+      el.classList.remove('is-open');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    layer.classList.remove('is-active');
+    document.body.classList.remove('commerce-open');
+  }
+
+  function showOverlay(target) {
+    closeAll();
+    target.classList.add('is-open');
+    target.setAttribute('aria-hidden', 'false');
+    layer.classList.add('is-active');
+    document.body.classList.add('commerce-open');
+  }
 
   function renderCart() {
     const count = cart.reduce((sum, line) => sum + line.quantity, 0);
-    const total = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
-    document.querySelectorAll('.cart-count, .bag span').forEach(el => el.textContent = count);
-    document.querySelector('.subtotal').textContent = money(total);
-    document.querySelector('.cart-items').innerHTML = cart.map((line, index) => `<article class="cart-line"><img src="${line.image}" alt=""/><div><h3>${esc(line.name)}</h3><p>${esc(line.color)} / ${esc(line.size)}</p><strong>${money(line.price)}</strong><div class="quantity"><button data-qty="${index}" data-change="-1" aria-label="Decrease quantity">−</button><span>${line.quantity}</span><button data-qty="${index}" data-change="1" aria-label="Increase quantity">+</button></div></div><button class="remove" data-remove="${index}" aria-label="Remove ${esc(line.name)}">×</button></article>`).join('');
-    document.querySelector('.cart-empty').hidden = cart.length > 0;
-    document.querySelector('.cart-total').hidden = cart.length === 0;
-    save();
+    const originalSub = cart.reduce((sum, line) => sum + pricing.originalPrice * line.quantity, 0);
+    const subtotal = cart.reduce((sum, line) => sum + pricing.finalPrice * line.quantity, 0);
+    const savings = originalSub - subtotal;
+    const delivery = count > 0 ? pricing.deliveryFee : 0;
+    const grandTotal = subtotal + delivery;
+
+    document.querySelectorAll('.cart-count, .bag span').forEach(el => {
+      el.textContent = count;
+    });
+    cartDrawer.querySelector('.cart-original-sub').textContent = formatEGP(originalSub);
+    cartDrawer.querySelector('.cart-savings').textContent = `-${formatEGP(savings)}`;
+    cartDrawer.querySelector('.cart-subtotal').textContent = formatEGP(subtotal);
+    cartDrawer.querySelector('.cart-grand-total').textContent = formatEGP(grandTotal);
+
+    cartDrawer.querySelector('.cart-items').innerHTML = cart
+      .map(
+        (line, idx) => `
+      <article class="cart-line">
+        <img src="${esc(line.image)}" alt="${esc(line.name)} in ${esc(line.color)}" />
+        <div>
+          <h3>${esc(line.name)}</h3>
+          <p>${esc(line.displayName)} · Size ${esc(line.size)}</p>
+          <div class="cart-line-prices">
+            <strong>${formatEGP(line.price)}</strong>
+            <del>${formatEGP(line.originalPrice)}</del>
+          </div>
+          <div class="quantity">
+            <button type="button" data-qty="${idx}" data-change="-1" aria-label="Decrease quantity">−</button>
+            <span>${line.quantity}</span>
+            <button type="button" data-qty="${idx}" data-change="1" aria-label="Increase quantity">+</button>
+          </div>
+        </div>
+        <button type="button" class="remove" data-remove="${idx}" aria-label="Remove item">×</button>
+      </article>`
+      )
+      .join('');
+
+    cartDrawer.querySelector('.cart-empty').hidden = cart.length > 0;
+    cartDrawer.querySelector('.cart-total').hidden = cart.length === 0;
+    saveCart();
   }
-  function openProduct(product) {
-    active = product;
-    const initialColor = product.colors[0];
-    const initialImage = product.colorImages?.[initialColor] || product.image;
-    document.querySelector('.product-dialog').innerHTML = `<button class="icon-button close-product" aria-label="Close">×</button><div class="product-image"><img src="${initialImage}" alt="${esc(product.name)} in ${esc(initialColor)}"/></div><div class="product-info"><p class="eyebrow">Limited / locally delivered</p><h2>${esc(product.name)}</h2><p class="product-price">${money(product.price)}</p><p class="product-copy">A considered piece designed to move easily through the everyday.</p><fieldset><legend>Color <span class="selected-color">${esc(initialColor)}</span></legend><div class="options colors">${product.colors.map((color, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-color="${esc(color)}"><i class="color-chip color-${color.toLowerCase()}" aria-hidden="true"></i>${esc(color)}</button>`).join('')}</div></fieldset><fieldset><legend>Size</legend><div class="options sizes">${product.sizes.map((size, i) => `<button class="option ${i === 0 ? 'selected' : ''}" data-size="${size}">${size}</button>`).join('')}</div></fieldset><button class="add-button">Add to bag <span>${money(product.price)}</span></button><p class="secure-note">Secure payments via Paymob · Cards · Wallets</p></div>`;
-    show(productModal);
+
+  function addToCart(colorObj, size, { openDrawer = true } = {}) {
+    const chosenColor = getColor(colorObj?.id || colorObj);
+    const chosenSize = product.sizes.includes(size) ? size : 'M';
+    const existing = cart.find(line => line.colorId === chosenColor.id && line.size === chosenSize);
+    if (existing) {
+      existing.quantity = Math.min(10, existing.quantity + 1);
+    } else {
+      cart.push({
+        id: product.id,
+        name: product.name,
+        colorId: chosenColor.id,
+        color: chosenColor.name,
+        displayName: chosenColor.displayName,
+        size: chosenSize,
+        quantity: 1,
+        originalPrice: pricing.originalPrice,
+        price: pricing.finalPrice,
+        image: chosenColor.images[0].src
+      });
+    }
+    renderCart();
+    if (openDrawer) {
+      showOverlay(cartDrawer);
+    }
+    showToast(`Added ${chosenColor.name} (${chosenSize}) to bag`);
   }
-  function addActive() {
-    const color = document.querySelector('[data-color].selected')?.dataset.color;
-    const size = document.querySelector('[data-size].selected')?.dataset.size;
-    const existing = cart.find(line => line.id === active.id && line.color === color && line.size === size);
-    if (existing) existing.quantity += 1; else cart.push({ ...active, image: active.colorImages?.[color] || active.image, color, size, quantity: 1 });
-    renderCart(); closeAll(); show(drawer);
+
+  function openQuickView(colorId) {
+    productDialog.className = 'product-dialog';
+    mountProductExperience(productDialog, { initialColorId: colorId, isModal: true });
+    showOverlay(productModal);
   }
-  function checkout() {
-    if (!cart.length) return;
-    const amount = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
-    document.querySelector('.checkout-dialog').innerHTML = `<button class="icon-button close-checkout" aria-label="Close checkout">×</button><div class="checkout-progress"><span class="done"></span><span></span><span></span></div><div class="checkout-copy"><p class="eyebrow">Secure Egyptian checkout</p><h2>One final detail.</h2><p>Choose a local payment method. Your payment is only confirmed after Paymob verifies it.</p></div><form class="checkout-form"><div class="two-col"><label>First name<input required name="firstName" autocomplete="given-name"/></label><label>Last name<input required name="lastName" autocomplete="family-name"/></label></div><label>Email<input required type="email" name="email" autocomplete="email"/></label><label>Mobile number<input required name="phone" inputmode="tel" placeholder="01X XXX XXXX" autocomplete="tel"/></label><label>Delivery address<input required name="address" autocomplete="street-address"/></label><div class="pay-method"><p>Pay with</p><label><input type="radio" name="method" value="card" checked/> Cards</label><label><input type="radio" name="method" value="wallet"/> Mobile wallet</label></div><button class="pay-button" type="submit"><span>Continue to secure payment</span><strong>${money(amount)}</strong></button></form><div class="payment-state" hidden></div>`;
-    show(checkoutModal);
+
+  function openSizeGuide() {
+    infoDialog.className = 'info-dialog';
+    infoDialog.innerHTML = `
+      <button type="button" class="icon-button close-commerce" aria-label="Close size guide">×</button>
+      <p class="studio-eyebrow">Measurements</p>
+      <h2 style="margin:0 0 8px">Hoodie Size Guide</h2>
+      <p style="margin:0;color:var(--ec-muted)">Relaxed boxy fit. Choose your usual size or size up for an oversized drape.</p>
+      <table class="size-table">
+        <thead><tr><th>Size</th><th>Chest</th><th>Length</th><th>Shoulder</th></tr></thead>
+        <tbody>
+          ${product.sizeGuide
+            .map(row => `<tr><td><strong>${esc(row.size)}</strong></td><td>${esc(row.chest)}</td><td>${esc(row.length)}</td><td>${esc(row.shoulder)}</td></tr>`)
+            .join('')}
+        </tbody>
+      </table>
+    `;
+    showOverlay(infoModal);
   }
-  function paymentState(state, title, text, retry = false) {
-    const form = document.querySelector('.checkout-form'), panel = document.querySelector('.payment-state');
-    form.hidden = true; panel.hidden = false; panel.className = `payment-state ${state}`;
-    panel.innerHTML = `<div class="status-orb ${state}"><i></i></div><p class="eyebrow">${state === 'failed' ? 'Payment not completed' : 'Secure transaction'}</p><h2>${title}</h2><p>${text}</p>${retry ? '<button class="retry-button">Try again</button>' : ''}`;
+
+  function openLightbox(src, alt, caption) {
+    infoDialog.className = 'info-dialog lightbox-dialog';
+    infoDialog.innerHTML = `
+      <button type="button" class="icon-button close-commerce" aria-label="Close zoom preview">×</button>
+      <img src="${esc(src)}" alt="${esc(alt)}" />
+      <p style="margin:12px 4px 4px;font:12px/1.4 var(--ec-font-mono);color:#ddd">${esc(caption)}</p>
+    `;
+    showOverlay(infoModal);
   }
-  async function startPayment(form) {
-    const data = Object.fromEntries(new FormData(form));
-    paymentState('processing', 'Preparing your secure payment.', 'We are creating your Paymob payment session.');
-    try {
-      const response = await fetch('/api/payments/intention', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cart, customer: data }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'We could not start the payment.');
-      if (result.demo) {
-        cart = []; renderCart();
-        paymentState('success', 'Order received — demo mode.', `Your reference is ${result.reference}. No real payment was taken.`);
-        return;
+
+  // Global event delegation
+  document.addEventListener('click', e => {
+    if (e.target.closest('.bag')) {
+      showOverlay(cartDrawer);
+      return;
+    }
+    if (e.target.closest('.mobile-menu-btn')) {
+      showOverlay(mobileDrawer);
+      return;
+    }
+    if (e.target === layer || e.target.closest('.close-commerce') || e.target.closest('.close-product')) {
+      closeAll();
+      return;
+    }
+    if (e.target.closest('.mobile-nav-drawer a')) {
+      closeAll();
+      return;
+    }
+    const quickBtn = e.target.closest('[data-quick-view]');
+    if (quickBtn) {
+      openQuickView(quickBtn.dataset.quickView);
+      return;
+    }
+    const colorwayCard = e.target.closest('[data-colorway-card]');
+    if (colorwayCard && !e.target.closest('button')) {
+      const colorId = colorwayCard.dataset.colorwayCard;
+      if (inlineController && inlineStudioMount) {
+        inlineController.selectColor(colorId);
+        inlineStudioMount.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        openQuickView(colorId);
       }
-      if (!result.checkoutUrl) throw new Error(result.message || 'We could not start the payment.');
-      paymentState('pending', 'Waiting for Paymob.', 'A secure payment window will open now. Your order stays pending until the provider verifies it.');
-      window.setTimeout(() => { window.location.assign(result.checkoutUrl); }, 700);
-    } catch (error) { paymentState('failed', 'Something interrupted the payment.', error.message, true); }
-  }
-  document.addEventListener('click', event => {
-    const card = event.target.closest('.product-card'); if (card && !event.target.closest('a')) { openProduct(products.find(item => item.id === card.dataset.product)); return; }
-    if (event.target.closest('.bag')) { show(drawer); return; }
-    if (event.target === layer || event.target.closest('.close-cart, .close-product, .close-checkout')) { closeAll(); return; }
-    const option = event.target.closest('.option'); if (option) { option.parentElement.querySelectorAll('.option').forEach(el => el.classList.remove('selected')); option.classList.add('selected'); const label = document.querySelector('.selected-color'); if (option.dataset.color && label) { label.textContent = option.dataset.color; const image = document.querySelector('.product-image img'); const colorImage = active?.colorImages?.[option.dataset.color]; if (image && colorImage) { image.src = colorImage; image.alt = `${active.name} in ${option.dataset.color}`; } } return; }
-    if (event.target.closest('.add-button')) { addActive(); return; }
-    if (event.target.closest('.checkout-button')) { checkout(); return; }
-    if (event.target.closest('.retry-button')) { checkout(); return; }
-    const remove = event.target.closest('[data-remove]'); if (remove) { cart.splice(Number(remove.dataset.remove), 1); renderCart(); return; }
-    const qty = event.target.closest('[data-qty]'); if (qty) { const line = cart[Number(qty.dataset.qty)]; line.quantity += Number(qty.dataset.change); if (line.quantity < 1) cart.splice(Number(qty.dataset.qty), 1); renderCart(); }
+      return;
+    }
+    const heroColorJump = e.target.closest('[data-jump-color]');
+    if (heroColorJump) {
+      const colorId = heroColorJump.dataset.jumpColor;
+      if (inlineController && inlineStudioMount) {
+        inlineController.selectColor(colorId);
+        inlineStudioMount.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        openQuickView(colorId);
+      }
+      return;
+    }
+    const qtyBtn = e.target.closest('[data-qty]');
+    if (qtyBtn) {
+      const idx = Number(qtyBtn.dataset.qty);
+      const delta = Number(qtyBtn.dataset.change);
+      if (cart[idx]) {
+        cart[idx].quantity += delta;
+        if (cart[idx].quantity < 1) cart.splice(idx, 1);
+        renderCart();
+      }
+      return;
+    }
+    const removeBtn = e.target.closest('[data-remove]');
+    if (removeBtn) {
+      cart.splice(Number(removeBtn.dataset.remove), 1);
+      renderCart();
+    }
   });
-  document.addEventListener('submit', event => { if (event.target.matches('.checkout-form')) { event.preventDefault(); startPayment(event.target); } });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeAll(); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeAll();
+    if (!document.body.classList.contains('commerce-open') && inlineStudioMount) {
+      if (e.key === 'ArrowRight') inlineStudioMount.querySelector('[data-gallery-next]')?.click();
+      if (e.key === 'ArrowLeft') inlineStudioMount.querySelector('[data-gallery-prev]')?.click();
+    }
+  });
+
   renderCart();
 })();
