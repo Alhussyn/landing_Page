@@ -100,11 +100,18 @@
       )
       .join('');
 
+    const coIcons = {
+      shield: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+      truck: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
+      eye: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      refresh: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>'
+    };
+
     trustBox.innerHTML = `
-      <div class="co-trust-line"><span>🔒</span><div><strong>Paymob Verified Checkout:</strong> Orders confirm only after backend verification.</div></div>
-      <div class="co-trust-line"><span>🚚</span><div><strong>20 EGP Nationwide Delivery:</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</div></div>
-      <div class="co-trust-line"><span>👁️</span><div><strong>Inspection Policy:</strong> ${esc(policies.deliveryPolicy.inspectionClause)}</div></div>
-      <div class="co-trust-line"><span>↺</span><div><strong>Return &amp; Exchange:</strong> ${esc(policies.returnExchangePolicy.points[0])}</div></div>
+      <div class="co-trust-line" style="--stagger-index:0"><span class="co-trust-icon">${coIcons.shield}</span><div><strong>Paymob Verified Checkout:</strong> Orders confirm only after backend verification.</div></div>
+      <div class="co-trust-line" style="--stagger-index:1"><span class="co-trust-icon">${coIcons.truck}</span><div><strong>20 EGP Nationwide Delivery:</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</div></div>
+      <div class="co-trust-line" style="--stagger-index:2"><span class="co-trust-icon">${coIcons.eye}</span><div><strong>Inspection Policy:</strong> ${esc(policies.deliveryPolicy.inspectionClause)}</div></div>
+      <div class="co-trust-line" style="--stagger-index:3"><span class="co-trust-icon">${coIcons.refresh}</span><div><strong>Return &amp; Exchange:</strong> ${esc(policies.returnExchangePolicy.points[0])}</div></div>
     `;
   }
 

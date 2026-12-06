@@ -181,18 +181,18 @@
               <span>Add to Bag</span>
               <strong>${formatEGP(pricing.finalPrice)} →</strong>
             </button>
-            <button type="button" class="ec-btn ec-btn-accent" data-action-buy>
+            <button type="button" class="ec-btn ec-btn-ghost" data-action-buy>
               <span>Buy Now · Nationwide Delivery</span>
               <strong>${formatEGP(pricing.singleItemTotal)} →</strong>
             </button>
           </div>
 
-          <ul class="studio-highlights">
-            ${product.highlights.map(h => `<li>${esc(h)}</li>`).join('')}
+          <ul class="studio-highlights stagger-group">
+            ${product.highlights.map((h, i) => `<li class="stagger-item" style="--stagger-index:${i}">${esc(h)}</li>`).join('')}
           </ul>
 
           <div class="mini-trust-strip">
-            <div class="mini-trust-pill">Paymob Verified<br/>Cards & Wallets</div>
+            <div class="mini-trust-pill">COD · InstaPay<br/>Mobile Wallet</div>
             <div class="mini-trust-pill">20 EGP Flat<br/>All 27 Governorates</div>
             <div class="mini-trust-pill">Inspection<br/>Per Delivery Policy</div>
           </div>
@@ -236,8 +236,10 @@
         container.innerHTML =
           '<button type="button" class="icon-button close-product" aria-label="Close product modal">×</button>' +
           buildMarkup();
+        container.querySelectorAll('.stagger-group').forEach(g => g.classList.add('is-revealed'));
       } else {
         container.innerHTML = `<div class="dvtch-studio-shell">${buildMarkup()}</div>`;
+        observeStaggerGroups(container);
       }
     }
 
@@ -307,6 +309,28 @@
     return { selectColor };
   }
 
+  function observeStaggerGroups(root = document) {
+    const groups = root.querySelectorAll('.stagger-group:not(.is-revealed)');
+    if (!groups.length) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) {
+      groups.forEach(g => g.classList.add('is-revealed'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            window.requestAnimationFrame(() => entry.target.classList.add('is-revealed'));
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -20px' }
+    );
+    groups.forEach(g => observer.observe(g));
+  }
+
   // Render inline studio mount if present on the storefront
   const inlineStudioMount = document.querySelector('[data-dvtch-studio]');
   const inlineController = inlineStudioMount ? mountProductExperience(inlineStudioMount, { isModal: false }) : null;
@@ -314,10 +338,11 @@
   // Render 4-Colorway showcase grid if present
   const colorwayMount = document.querySelector('[data-dvtch-colorways]');
   if (colorwayMount) {
+    colorwayMount.classList.add('stagger-group');
     colorwayMount.innerHTML = product.colors
       .map(
-        c => `
-      <article class="colorway-card reveal is-visible" data-colorway-card="${esc(c.id)}">
+        (c, idx) => `
+      <article class="colorway-card stagger-item" style="--stagger-index:${idx}" data-colorway-card="${esc(c.id)}">
         <div class="colorway-media">
           <img src="${esc(c.images[0].src)}" alt="${esc(c.images[0].alt)}" loading="lazy" />
           <span class="colorway-media-tag">${esc(c.badge)} · ${c.images.length} Photos</span>
@@ -337,6 +362,7 @@
       </article>`
       )
       .join('');
+    observeStaggerGroups(colorwayMount.parentElement || document);
   }
 
   // Render Trust & Configurable Policies section if mount exists
@@ -346,16 +372,16 @@
       <div class="trust-inner">
         <div class="trust-head">
           <div>
-            <p class="studio-eyebrow">Built on Clarity & Confidence</p>
-            <h2>Egyptian Checkout,<br/>Transparent Terms.</h2>
+            <p class="studio-eyebrow">Shop With Confidence</p>
+            <h2>Nationwide Egypt Delivery,<br/>Built for Clarity.</h2>
           </div>
           <a class="ec-btn ec-btn-ghost" style="width:auto" href="${CHECKOUT_URL}">Go to Checkout <span>→</span></a>
         </div>
-        <div class="trust-grid">
+        <div class="trust-grid stagger-group">
           ${policies.trustHighlights
             .map(
-              item => `
-            <article class="trust-card">
+              (item, idx) => `
+            <article class="trust-card stagger-item" style="--stagger-index:${idx}">
               <div class="trust-icon">${icons(item.icon)}</div>
               <h3>${esc(item.title)}</h3>
               <p>${esc(item.summary)}</p>
@@ -365,32 +391,38 @@
         </div>
         <div class="policy-tabs-wrap">
           <div class="policy-tab-buttons" role="tablist" aria-label="Store Policies">
-            <button type="button" class="policy-tab-btn is-active" data-policy-tab="delivery" role="tab" aria-selected="true">Delivery & Inspection</button>
-            <button type="button" class="policy-tab-btn" data-policy-tab="returns" role="tab" aria-selected="false">Return & Exchange</button>
+            <button type="button" class="policy-tab-btn is-active" data-policy-tab="delivery" role="tab" aria-selected="true">Delivery &amp; Inspection</button>
+            <button type="button" class="policy-tab-btn" data-policy-tab="returns" role="tab" aria-selected="false">Return &amp; Exchange</button>
             <button type="button" class="policy-tab-btn" data-policy-tab="support" role="tab" aria-selected="false">Customer Support</button>
           </div>
           <div class="policy-panel" data-policy-panel="delivery">
             <h3>${esc(policies.deliveryPolicy.heading)}</h3>
-            <p><strong>${esc(policies.deliveryPolicy.feeLabel)}.</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</p>
-            <p>${esc(policies.deliveryPolicy.inspectionClause)}</p>
-            <ul class="policy-list">
-              ${policies.deliveryPolicy.points.map(pt => `<li>${esc(pt)}</li>`).join('')}
+            <div class="policy-summary-callout">
+              <p><strong>${esc(policies.deliveryPolicy.feeLabel)}.</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</p>
+              <p>${esc(policies.deliveryPolicy.inspectionClause)}</p>
+            </div>
+            <ul class="policy-list stagger-group">
+              ${policies.deliveryPolicy.points.map((pt, idx) => `<li class="stagger-item" style="--stagger-index:${idx}">${esc(pt)}</li>`).join('')}
             </ul>
           </div>
           <div class="policy-panel" data-policy-panel="returns" hidden>
             <h3>${esc(policies.returnExchangePolicy.heading)}</h3>
-            <p>${esc(policies.returnExchangePolicy.configurableNote)}</p>
-            <ul class="policy-list">
-              ${policies.returnExchangePolicy.points.map(pt => `<li>${esc(pt)}</li>`).join('')}
+            <div class="policy-summary-callout">
+              <p>${esc(policies.returnExchangePolicy.configurableNote)}</p>
+            </div>
+            <ul class="policy-list stagger-group">
+              ${policies.returnExchangePolicy.points.map((pt, idx) => `<li class="stagger-item" style="--stagger-index:${idx}">${esc(pt)}</li>`).join('')}
             </ul>
           </div>
           <div class="policy-panel" data-policy-panel="support" hidden>
             <h3>${esc(policies.support.heading)}</h3>
-            <p>${esc(policies.support.responseTarget)}</p>
-            <div class="support-grid">
-              <div class="support-box"><small>Support Hours</small><strong>${esc(policies.support.availability)}</strong></div>
-              <div class="support-box"><small>Email</small><a href="mailto:${esc(policies.support.email)}">${esc(policies.support.email)}</a></div>
-              <div class="support-box"><small>Official Channels</small><div style="display:flex;gap:12px;flex-wrap:wrap">${policies.support.social
+            <div class="policy-summary-callout">
+              <p>${esc(policies.support.responseTarget)}</p>
+            </div>
+            <div class="support-grid stagger-group">
+              <div class="support-box stagger-item" style="--stagger-index:0"><small>Support Hours</small><strong>${esc(policies.support.availability)}</strong></div>
+              <div class="support-box stagger-item" style="--stagger-index:1"><small>Email</small><a href="mailto:${esc(policies.support.email)}">${esc(policies.support.email)}</a></div>
+              <div class="support-box stagger-item" style="--stagger-index:2"><small>Official Channels</small><div style="display:flex;gap:12px;flex-wrap:wrap">${policies.support.social
                 .map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)} ↗</a>`)
                 .join('')}</div></div>
             </div>
@@ -398,6 +430,8 @@
         </div>
       </div>
     `;
+
+    observeStaggerGroups(trustMount);
 
     trustMount.addEventListener('click', e => {
       const tab = e.target.closest('[data-policy-tab]');
@@ -409,7 +443,15 @@
         btn.setAttribute('aria-selected', String(active));
       });
       trustMount.querySelectorAll('[data-policy-panel]').forEach(panel => {
-        panel.hidden = panel.dataset.policyPanel !== key;
+        const isMatch = panel.dataset.policyPanel === key;
+        panel.hidden = !isMatch;
+        if (isMatch) {
+          panel.querySelectorAll('.stagger-group').forEach(group => {
+            group.classList.remove('is-revealed');
+            void group.offsetWidth;
+            window.requestAnimationFrame(() => group.classList.add('is-revealed'));
+          });
+        }
       });
     });
   }

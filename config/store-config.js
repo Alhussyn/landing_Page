@@ -35,15 +35,15 @@
     product: {
       id: 'dvtch-1973-hoodie',
       name: 'DVTCH 1973 / SPEED 77 Hoodie',
-      eyebrow: 'Drop 01 · Heavyweight Fleece Collection',
-      subtitle: 'Heavyweight Combed Cotton · Front 1973 & Back SPEED 77 Print',
+      eyebrow: 'Drop 01 · Signature Fleece Collection',
+      subtitle: 'Heavyweight Cotton Fleece · 1973 Chest & SPEED 77 Back Print',
       description:
-        'Cut for an effortless boxy silhouette from heavyweight brushed cotton fleece. Detailed with the signature 1973 chest screenprint, bold SPEED 77 back artwork, structured double-layer hood, and matte-tipped drawcords.',
+        'Tailored for a structured, relaxed drape in soft brushed cotton fleece. Finished with the distressed 1973 chest screenprint, bold SPEED 77 back graphic, double-lined hood, and matte-tipped drawcords.',
       highlights: [
         'Heavyweight brushed interior cotton fleece',
-        'High-density 1973 chest & SPEED 77 back graphic print',
-        'Double-layered hood with metal-tipped drawcords',
-        'Ribbed cuffs and hem with kangaroo pocket'
+        'Crisp 1973 chest and SPEED 77 back graphics',
+        'Double-layered structured hood with matte-tipped drawcords',
+        'Ribbed cuffs and hem with roomy kangaroo pocket'
       ],
       sizes: ['S', 'M', 'L', 'XL', 'XXL'],
       sizeGuide: [
@@ -248,13 +248,13 @@
     // Configurable trust, delivery, inspection, return/exchange, and support content.
     // Update the fields below to match your store's published policy terms.
     policies: {
-      lastUpdated: 'Configurable Store Policy',
+      lastUpdated: 'Store Delivery & Exchange Terms',
       trustHighlights: [
         {
           id: 'secure-payment',
           icon: 'shield',
-          title: 'Paymob Verified Payments',
-          summary: 'Encrypted Egyptian card & mobile wallet checkout with server-side HMAC confirmation.'
+          title: 'Verified Payment Options',
+          summary: 'Pay via Cash on Delivery, InstaPay, or Mobile Wallet with verified order confirmation.'
         },
         {
           id: 'nationwide-delivery',
@@ -272,35 +272,35 @@
           id: 'return-exchange',
           icon: 'refresh',
           title: 'Clear Return & Exchange Policy',
-          summary: 'Transparent size exchange and return handling defined in our configurable store policy.'
+          summary: 'Transparent size exchange and return handling coordinated directly with Customer Support.'
         }
       ],
       deliveryPolicy: {
         heading: 'Delivery & Inspection Policy',
         feeLabel: '20 EGP flat rate across all Egyptian governorates',
-        estimatedWindow: 'Configured delivery timeframe shared upon order dispatch (typically 2–5 business days based on governorate).',
+        estimatedWindow: 'Delivery timing is confirmed upon dispatch (typically 2–5 business days by governorate).',
         inspectionClause:
-          'Product inspection upon delivery is subject to the applicable courier and delivery policy shown at checkout. Packages should remain clean with original tags attached during inspection.',
+          'Product inspection upon delivery is subject to the applicable courier and delivery policy. Packages must remain clean with original tags attached.',
         points: [
-          'Flat 20 EGP nationwide shipping fee calculated automatically before payment.',
-          'Order tracking reference is generated upon verified payment confirmation.',
+          'Flat 20 EGP nationwide shipping fee calculated automatically before order submission.',
+          'Unique order tracking reference generated immediately upon order placement.',
           'Inspection upon delivery applies according to courier and applicable delivery policy terms.'
         ]
       },
       returnExchangePolicy: {
         heading: 'Return & Exchange Policy',
         configurableNote:
-          'Policy terms below are driven from config/store-config.js so your store team can adjust eligibility windows and conditions in one place.',
+          'Review our return and exchange eligibility conditions below before completing your order.',
         points: [
           'Items requested for exchange or return must be unworn, unwashed, and include original DVTCH hangtags and packaging.',
-          'Size exchanges and eligible return requests are coordinated directly through Customer Support using your ORD reference number.',
-          'Verified refunds or adjustments follow the active store policy and original payment channel guidelines.'
+          'Size exchanges and eligible return requests are coordinated directly through Customer Support using your order number.',
+          'Approved refunds or adjustments follow the active store policy and original payment channel guidelines.'
         ]
       },
       support: {
         heading: 'Customer Support',
         availability: 'Daily · 10:00 AM – 10:00 PM (Cairo Time)',
-        phone: 'Configured via Store Support Line',
+        phone: '01124725092',
         email: 'support@dvtch.eg',
         responseTarget: 'Replies within 1 business day for order, sizing, or delivery inquiries',
         social: [

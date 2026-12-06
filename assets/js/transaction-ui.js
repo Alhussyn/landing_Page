@@ -91,7 +91,10 @@
             <strong>Order #${esc(order.reference)}</strong>
             ${order.transactionId ? `<div style="color:#656c67">Transaction: ${esc(order.transactionId)}</div>` : ''}
           </div>
-          <span class="tx-verified-chip">✓ Backend Verified</span>
+          <span class="tx-verified-chip">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+            Backend Verified
+          </span>
         </div>
         <div class="tx-receipt-items">
           ${(order.items || [])
@@ -142,10 +145,17 @@
       let eyebrowText = 'Paymob Secure Transaction';
       let bodyExtra = '';
 
+      const txIcons = {
+        lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+        shield: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+        check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
+        close: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+      };
+
       if (stage === 'initiated') {
         eyebrowText = 'Step 1 · Payment Initiated';
         orb = `<div class="tx-orb tx-orb-initiated"><div class="tx-orb-ring"></div><div class="tx-orb-core"></div></div>`;
-        bodyExtra = `<div class="tx-lock-pill">🔒 Creating encrypted Paymob session…</div>`;
+        bodyExtra = `<div class="tx-lock-pill">${txIcons.lock} Creating encrypted Paymob session…</div>`;
       } else if (stage === 'processing') {
         eyebrowText = 'Step 2 · Processing & Verifying';
         orb = `
@@ -157,15 +167,15 @@
               <path d="m9 12 2 2 4-4"/>
             </svg>
           </div>`;
-        bodyExtra = `<div class="tx-lock-pill">🛡️ Duplicate submissions locked · Awaiting backend verification</div>`;
+        bodyExtra = `<div class="tx-lock-pill">${txIcons.shield} Duplicate submissions locked · Awaiting backend verification</div>`;
         if (typeof onSandboxAction === 'function') {
           bodyExtra += `
             <div class="tx-sandbox-box">
               <h3>Paymob Sandbox Test Gateway</h3>
               <p>Development test mode is active. Choose a Paymob test response so the backend verifies and signs the transaction before confirming your order:</p>
               <div class="tx-sandbox-actions">
-                <button type="button" class="tx-btn tx-btn-success" data-tx-sandbox="success">✓ Approve Test Payment</button>
-                <button type="button" class="tx-btn tx-btn-danger" data-tx-sandbox="failed">✕ Simulate Payment Failure</button>
+                <button type="button" class="tx-btn tx-btn-success" data-tx-sandbox="success">${txIcons.check} Approve Test Payment</button>
+                <button type="button" class="tx-btn tx-btn-danger" data-tx-sandbox="failed">${txIcons.close} Simulate Payment Failure</button>
               </div>
             </div>`;
         }
