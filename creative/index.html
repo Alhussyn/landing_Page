@@ -11,19 +11,11 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="../commerce.css" />
   <style>
-    .hero-pricing-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 26px;font:14px/1.2 var(--mono)}
-    .hero-pricing-bar .hero-now{font-weight:700;font-size:19px;color:var(--ink)}
-    .hero-pricing-bar del{color:var(--ec-muted)}
-    .hero-pricing-bar .hero-off{background:var(--accent);color:#fff;padding:6px 12px;border-radius:999px;font-weight:600}
-    .hero-color-jumps{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
-    .hero-color-chip{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.55);font:12.5px/1 var(--mono);cursor:pointer;transition:transform .22s ease,background .22s ease,box-shadow .22s ease,border-color .22s ease}
-    .hero-color-chip:hover{transform:translateY(-2px);background:#fff;border-color:var(--ink);box-shadow:0 8px 18px rgba(0,0,0,.09)}
-    .hero-color-chip i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.2);display:inline-block}
-    .brand-craft-band{max-width:1320px;margin:0 auto;padding:0 clamp(20px,5vw,80px) clamp(56px,7vw,96px);display:grid;grid-template-columns:1fr 1fr;gap:42px;align-items:center}
-    .brand-craft-media{border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.14)}
+    .brand-craft-band{max-width:1300px;margin:0 auto;padding:clamp(28px,4vw,56px) clamp(20px,5vw,72px) clamp(48px,6vw,84px);display:grid;grid-template-columns:1fr 1fr;gap:42px;align-items:center}
+    .brand-craft-media{border-radius:20px;overflow:hidden;border:1px solid var(--ec-line);box-shadow:var(--ec-shadow)}
     .brand-craft-media img{width:100%;display:block;object-fit:cover}
-    .brand-craft-copy h2{font-size:clamp(2.1rem,4.5vw,3.6rem);margin:0 0 18px}
-    .brand-craft-copy p{color:var(--ec-muted);font-size:1.05rem;line-height:1.75;margin:0 0 24px}
+    .brand-craft-copy h2{font-size:clamp(2rem,4vw,3.1rem);margin:0 0 14px;letter-spacing:-0.03em}
+    .brand-craft-copy p{color:var(--ec-muted);font-size:1.02rem;line-height:1.7;margin:0 0 22px}
     @media(max-width:860px){.brand-craft-band{grid-template-columns:1fr}}
   </style>
 </head>
@@ -37,8 +29,8 @@
       <span>D<span class="dvtch-v">V</span>TCH</span>
     </a>
     <nav aria-label="Primary">
-      <a href="#studio-product">Shop Drop</a>
-      <a href="#works">4 Colorways</a>
+      <a href="#studio-product">Shop</a>
+      <a href="#works">Colorways</a>
       <a href="#trust-policies">Delivery &amp; Policy</a>
       <a href="#contact">Support</a>
     </nav>
@@ -48,68 +40,111 @@
   <main>
     <section class="hero hero-studio">
       <div class="hero-copy">
-        <p class="eyebrow entrance entrance-2">Drop 01 — DVTCH Clothing Company · Egypt</p>
+        <p class="eyebrow hero-eyebrow-rule entrance entrance-2">Drop 01 — DVTCH Clothing Company · Egypt</p>
         <h1 class="entrance entrance-3">NOT<br /><em>QUITE</em><br />NORMAL.</h1>
         <p class="lede entrance entrance-4">Structured brushed-fleece hoodies built for everyday street presence — available in White, Black, Gray, and Green.</p>
-        <div class="hero-pricing-bar entrance entrance-4">
-          <strong class="hero-now">675 EGP</strong>
-          <del>900 EGP</del>
-          <span class="hero-off">-25% OFF</span>
-          <span>+ 20 EGP Nationwide Delivery</span>
+
+        <div class="hero-price-block entrance entrance-4">
+          <strong class="hero-price-now">675 EGP</strong>
+          <del class="hero-price-old">900 EGP</del>
+          <span class="hero-discount-tag">-25% OFF</span>
+          <span class="hero-delivery-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            20 EGP Nationwide Delivery
+          </span>
         </div>
-        <a class="text-link entrance entrance-5" href="#studio-product">Explore &amp; Select Colorway <span>↓</span></a>
-        <div class="hero-color-jumps entrance entrance-5" aria-label="Jump to colorway">
-          <button type="button" class="hero-color-chip" data-jump-color="white"><i style="background:#F3EFE6"></i>White</button>
-          <button type="button" class="hero-color-chip" data-jump-color="black"><i style="background:#141517"></i>Black</button>
-          <button type="button" class="hero-color-chip" data-jump-color="gray"><i style="background:#42464B"></i>Gray</button>
-          <button type="button" class="hero-color-chip" data-jump-color="green"><i style="background:#55614C"></i>Green</button>
+
+        <div class="hero-color-bar entrance entrance-5">
+          <span class="hero-color-label">Select Colorway</span>
+          <div class="hero-color-pills" role="group" aria-label="Select hero colorway">
+            <button type="button" class="hero-color-btn" data-jump-color="white"><span class="hero-color-dot" style="background:#F3EFE6"></span>White</button>
+            <button type="button" class="hero-color-btn is-active" data-jump-color="black"><span class="hero-color-dot" style="background:#141517"></span>Black</button>
+            <button type="button" class="hero-color-btn" data-jump-color="gray"><span class="hero-color-dot" style="background:#42464B"></span>Gray</button>
+            <button type="button" class="hero-color-btn" data-jump-color="green"><span class="hero-color-dot" style="background:#55614C"></span>Green</button>
+          </div>
+        </div>
+
+        <div class="hero-cta-row entrance entrance-5">
+          <a class="ec-btn ec-btn-primary" href="#studio-product"><span>Shop Now</span><span>→</span></a>
+          <a class="ec-btn ec-btn-ghost" href="#works"><span>Explore Collection</span></a>
         </div>
       </div>
       <div class="hero-frame entrance entrance-image">
-        <img src="/assets/products/black/03-street-front.jpeg" alt="DVTCH 1973 Heavyweight Hoodie in Obsidian Black" />
+        <img src="/assets/products/black/03-street-front.jpeg" data-hero-dynamic="true" alt="DVTCH 1973 Heavyweight Hoodie in Obsidian Black" fetchpriority="high" decoding="async" />
         <span class="stamp">DVTCH<br />DROP 01<br />2026</span>
       </div>
       <div class="scribble" aria-hidden="true">↘</div>
     </section>
 
+    <section class="hero-benefit-bar" aria-label="Delivery and Support Highlights">
+      <div class="hero-benefit-card">
+        <div class="hero-benefit-item">
+          <div class="hero-benefit-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+          </div>
+          <div>
+            <strong>20 EGP Delivery</strong>
+            <span>Flat rate across all Egyptian governorates.</span>
+          </div>
+        </div>
+        <div class="hero-benefit-item">
+          <div class="hero-benefit-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <div>
+            <strong>Inspection Upon Delivery</strong>
+            <span>Available subject to the delivery policy.</span>
+          </div>
+        </div>
+        <div class="hero-benefit-item">
+          <div class="hero-benefit-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+          </div>
+          <div>
+            <strong>Easy Return &amp; Exchange</strong>
+            <span>Transparent handling with Customer Support.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="marquee" aria-label="Drop highlights">
-      <div>DVTCH 1973 / SPEED 77 <span aria-hidden="true">/</span> 25% OFF — 675 EGP <span aria-hidden="true">/</span> 20 EGP NATIONWIDE EGYPT DELIVERY <span aria-hidden="true">/</span> WHITE · BLACK · GRAY · GREEN <span aria-hidden="true">/</span> COD · INSTAPAY · MOBILE WALLET <span aria-hidden="true">/</span></div>
+      <div>DVTCH 1973 / SPEED 77 <span aria-hidden="true">/</span> 25% OFF — 675 EGP <span aria-hidden="true">/</span> 20 EGP NATIONWIDE EGYPT DELIVERY <span aria-hidden="true">/</span> WHITE · BLACK · GRAY · GREEN <span aria-hidden="true">/</span> VERIFIED EGYPT CHECKOUT <span aria-hidden="true">/</span></div>
     </section>
 
-    <!-- Phase 3: Interactive Multi-Color Multi-Image Product Studio -->
-    <section id="studio-product" class="dvtch-studio-section" data-dvtch-studio aria-label="Interactive Product Studio"></section>
+    <!-- Product Details Section -->
+    <section id="studio-product" class="dvtch-studio-section" data-dvtch-studio aria-label="Product Details and Color Selection"></section>
 
-    <section class="studio-manifesto section" id="method">
-      <p class="eyebrow reveal">Brand Ethos</p>
-      <h2 class="reveal">Minimal. Modern.<br /><span>Timeless.</span></h2>
-      <p class="reveal">DVTCH is built around considered proportions, crisp monochrome and seasonal colorways, and durable fleece made to hold its form.</p>
-    </section>
-
-    <section class="collection section" id="works" style="padding-top:4vw">
-      <div class="section-head reveal">
-        <p class="eyebrow">Four Colorways · Select Any Edition to Browse Full Gallery</p>
-        <a class="text-link" href="/checkout/">Go to Checkout <span>↗</span></a>
+    <!-- Four Colorways Collection -->
+    <section class="collection-band" id="works">
+      <div class="collection-head reveal">
+        <div>
+          <p class="studio-eyebrow">Four Colorways</p>
+          <h2>The Collection</h2>
+          <p class="collection-sub">The same heavyweight silhouette in four signature finishes. Select any colorway to inspect its full gallery.</p>
+        </div>
+        <a class="ec-btn ec-btn-ghost" style="width:auto" href="/checkout/">Go to Checkout <span>→</span></a>
       </div>
       <div class="colorway-grid" data-dvtch-colorways></div>
     </section>
 
     <section class="brand-craft-band reveal" aria-label="DVTCH Packaging and Craftsmanship">
       <div class="brand-craft-media">
-        <img src="/assets/products/brand/dvtch-brand-identity.jpeg" alt="DVTCH Clothing Company woven neck label, hangtag, and matte black packaging" loading="lazy" />
+        <img src="/assets/products/brand/dvtch-brand-identity.jpeg" alt="DVTCH Clothing Company woven neck label, hangtag, and matte black packaging" loading="lazy" decoding="async" />
       </div>
       <div class="brand-craft-copy">
-        <p class="eyebrow">Label &amp; Presentation</p>
+        <p class="studio-eyebrow">Label &amp; Presentation</p>
         <h2>Crafted Down to the Tag.</h2>
         <p>Every DVTCH piece arrives with our woven neck label, matte hangtag, and protective packaging — ready for inspection upon delivery across all 27 Egyptian governorates for 20 EGP.</p>
-        <a class="ec-btn ec-btn-primary" style="width:auto;display:inline-flex" href="#studio-product">Choose Your Color <span>→</span></a>
+        <a class="ec-btn ec-btn-primary" style="width:auto" href="#studio-product">Choose Your Color <span>→</span></a>
       </div>
     </section>
 
-    <!-- Phase 6: Trust, Delivery, Inspection & Configurable Policy Elements -->
-    <section id="trust-policies" class="trust-section" data-dvtch-trust aria-label="Shopping Confidence and Store Policies"></section>
+    <!-- Delivery, Return & Customer Support -->
+    <section id="trust-policies" class="trust-section" data-dvtch-trust aria-label="Delivery, Return and Customer Support"></section>
 
     <section class="closing-campaign" aria-labelledby="closing-title">
-      <img src="/assets/products/white/02-street-back.jpeg" alt="DVTCH SPEED 77 Hoodie in Chalk White back graphic" loading="lazy" />
+      <img src="/assets/products/white/02-street-back.jpeg" alt="DVTCH SPEED 77 Hoodie in Chalk White back graphic" loading="lazy" decoding="async" />
       <div class="closing-shade"></div>
       <div class="closing-logo" aria-label="DVTCH Clothing Company">
         <img src="sources/dvtch-mark.svg" alt="" />
@@ -146,6 +181,7 @@
   </footer>
 
   <script src="../config/store-config.js" defer></script>
+  <script src="../assets/js/auth-client.js" defer></script>
   <script src="../commerce.js" defer></script>
   <script src="motion.js" defer></script>
 </body>

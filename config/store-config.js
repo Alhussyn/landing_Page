@@ -231,18 +231,25 @@
     ],
     paymentMethods: [
       {
-        id: 'card',
-        label: 'Bank Card',
-        sublabel: 'Visa · Mastercard · Meeza',
-        badge: 'Paymob Secure',
-        requiresWalletPhone: false
+        id: 'COD',
+        label: 'CASH ON DELIVERY',
+        sublabel: 'Pay when your order arrives.',
+        badge: 'Pay on Arrival',
+        requiresProof: false
       },
       {
-        id: 'wallet',
-        label: 'Mobile Wallet',
-        sublabel: 'Vodafone Cash · Orange Cash · Etisalat Cash · WE Pay',
-        badge: 'Instant Wallet',
-        requiresWalletPhone: true
+        id: 'INSTAPAY',
+        label: 'INSTAPAY TRANSFER',
+        sublabel: 'Transfer the payment using InstaPay and upload your transaction screenshot.',
+        badge: 'Bank Transfer',
+        requiresProof: true
+      },
+      {
+        id: 'MOBILE_WALLET',
+        label: 'MOBILE WALLET',
+        sublabel: 'Transfer using your mobile wallet and upload the transaction screenshot.',
+        badge: 'E-Wallet',
+        requiresProof: true
       }
     ],
     // Configurable trust, delivery, inspection, return/exchange, and support content.

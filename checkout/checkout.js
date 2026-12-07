@@ -47,19 +47,65 @@
   let cart = loadCart();
   let isSubmitting = false;
   let idempotencyKey = window.crypto?.randomUUID ? window.crypto.randomUUID() : `idem-${Date.now()}-${Math.random()}`;
+  let selectedMethod = paymentMethods[0]?.id || 'COD';
+  let serverPayConfig = null;
+  let stagedProofFile = null;
+  let previewObjectUrl = null;
+  let currentTotal = 0;
+  let activeOrderRef = null;
 
   const form = document.getElementById('checkout-form');
   const governorateSelect = document.getElementById('governorate');
   const methodsMount = document.getElementById('payment-methods-mount');
-  const walletPanel = document.getElementById('wallet-phone-panel');
+  const codPanel = document.getElementById('cod-info-panel');
+  const transferPanel = document.getElementById('transfer-proof-panel');
+  const devNotice = document.getElementById('dev-payment-notice');
+  const transferKicker = document.getElementById('transfer-kicker');
+  const transferTitle = document.getElementById('transfer-title');
+  const transferRecipient = document.getElementById('transfer-recipient');
+  const transferDestLabel = document.getElementById('transfer-dest-label');
+  const transferDestination = document.getElementById('transfer-destination');
+  const transferOrderRef = document.getElementById('transfer-order-ref');
+  const copyDestBtn = document.getElementById('copy-destination-btn');
+
+  const dropzone = document.getElementById('proof-dropzone');
+  const fileInput = document.getElementById('proof-file-input');
+  const browseBtn = document.getElementById('browse-proof-btn');
+  const dropzoneEmpty = document.getElementById('dropzone-empty');
+  const proofPreview = document.getElementById('proof-preview');
+  const proofPreviewImg = document.getElementById('proof-preview-img');
+  const proofFileName = document.getElementById('proof-file-name');
+  const proofFileSize = document.getElementById('proof-file-size');
+  const proofProgressWrap = document.getElementById('proof-upload-progress');
+  const proofProgressBar = document.getElementById('proof-upload-bar');
+  const proofStatusPill = document.getElementById('proof-status-pill');
+  const replaceProofBtn = document.getElementById('replace-proof-btn');
+  const removeProofBtn = document.getElementById('remove-proof-btn');
+  const proofErrEl = document.getElementById('proof-field-err');
+
   const summaryItemsEl = document.getElementById('summary-items');
   const summaryTotalsEl = document.getElementById('summary-totals');
   const submitBtn = document.getElementById('submit-payment-btn');
+  const submitBtnLabel = document.getElementById('submit-btn-label');
   const submitAmountEl = document.getElementById('submit-amount');
   const formAlert = document.getElementById('form-alert');
   const trustBox = document.getElementById('checkout-trust-box');
+  const mobileToggle = document.getElementById('mobile-summary-toggle');
+  const summaryBody = document.getElementById('summary-panel-body');
+  const mobileCountEl = document.getElementById('mobile-summary-count');
+  const mobileTotalEl = document.getElementById('mobile-summary-total');
   const txOverlay = document.getElementById('tx-overlay');
   const txCard = document.getElementById('tx-card');
+
+  function methodIcon(id) {
+    if (id === 'COD') {
+      return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>';
+    }
+    if (id === 'INSTAPAY') {
+      return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11M10 10v11M14 10v11M20 10v11"/></svg>';
+    }
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h4"/><circle cx="16.5" cy="12" r="1"/></svg>';
+  }
 
   function saveCart() {
     localStorage.setItem(
@@ -86,19 +132,7 @@
       '<option value="">Select your governorate…</option>' +
       governorates.map(g => `<option value="${esc(g)}">${esc(g)} (20 EGP delivery)</option>`).join('');
 
-    methodsMount.innerHTML = paymentMethods
-      .map(
-        (m, idx) => `
-      <label class="co-method-card ${idx === 0 ? 'is-selected' : ''}" data-method-card="${esc(m.id)}">
-        <input type="radio" name="paymentMethod" value="${esc(m.id)}" ${idx === 0 ? 'checked' : ''} />
-        <div class="co-method-meta">
-          <strong>${esc(m.label)}</strong>
-          <span>${esc(m.sublabel)}</span>
-        </div>
-        <span class="co-method-badge">${esc(m.badge)}</span>
-      </label>`
-      )
-      .join('');
+    renderPaymentMethodCards();
 
     const coIcons = {
       shield: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
@@ -108,11 +142,140 @@
     };
 
     trustBox.innerHTML = `
-      <div class="co-trust-line" style="--stagger-index:0"><span class="co-trust-icon">${coIcons.shield}</span><div><strong>Paymob Verified Checkout:</strong> Orders confirm only after backend verification.</div></div>
-      <div class="co-trust-line" style="--stagger-index:1"><span class="co-trust-icon">${coIcons.truck}</span><div><strong>20 EGP Nationwide Delivery:</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</div></div>
-      <div class="co-trust-line" style="--stagger-index:2"><span class="co-trust-icon">${coIcons.eye}</span><div><strong>Inspection Policy:</strong> ${esc(policies.deliveryPolicy.inspectionClause)}</div></div>
-      <div class="co-trust-line" style="--stagger-index:3"><span class="co-trust-icon">${coIcons.refresh}</span><div><strong>Return &amp; Exchange:</strong> ${esc(policies.returnExchangePolicy.points[0])}</div></div>
+      <div class="co-trust-line"><span class="co-trust-icon">${coIcons.shield}</span><div><strong>Verified Transfers:</strong> Transfer proofs are reviewed by our team before confirmation.</div></div>
+      <div class="co-trust-line"><span class="co-trust-icon">${coIcons.truck}</span><div><strong>20 EGP Nationwide Delivery:</strong> ${esc(policies.deliveryPolicy.estimatedWindow)}</div></div>
+      <div class="co-trust-line"><span class="co-trust-icon">${coIcons.eye}</span><div><strong>Inspection Policy:</strong> ${esc(policies.deliveryPolicy.inspectionClause)}</div></div>
+      <div class="co-trust-line"><span class="co-trust-icon">${coIcons.refresh}</span><div><strong>Return &amp; Exchange:</strong> ${esc(policies.returnExchangePolicy.points[0])}</div></div>
     `;
+  }
+
+  function getAvailablePaymentMethods() {
+    if (!serverPayConfig) return paymentMethods;
+    return paymentMethods.filter(m => {
+      if (m.id === 'INSTAPAY') return serverPayConfig.instapay?.available !== false;
+      if (m.id === 'MOBILE_WALLET') return serverPayConfig.mobileWallet?.available !== false;
+      return true;
+    });
+  }
+
+  function renderPaymentMethodCards() {
+    const methods = getAvailablePaymentMethods();
+    if (!methods.some(m => m.id === selectedMethod)) {
+      selectedMethod = methods[0]?.id || 'COD';
+    }
+
+    methodsMount.innerHTML = methods
+      .map(
+        m => `
+      <label class="co-method-card ${m.id === selectedMethod ? 'is-selected' : ''}" data-method-card="${esc(m.id)}">
+        <input type="radio" name="paymentMethod" value="${esc(m.id)}" ${m.id === selectedMethod ? 'checked' : ''} />
+        <span class="co-method-icon">${methodIcon(m.id)}</span>
+        <div class="co-method-meta">
+          <strong>${esc(m.label)}</strong>
+          <span>${esc(m.sublabel)}</span>
+        </div>
+        <span class="co-method-badge">${esc(m.badge)}</span>
+      </label>`
+      )
+      .join('');
+
+    syncPaymentPanels();
+  }
+
+  function syncPaymentPanels() {
+    const isCod = selectedMethod === 'COD';
+    codPanel.hidden = !isCod;
+    transferPanel.hidden = isCod;
+
+    if (submitBtnLabel) {
+      submitBtnLabel.textContent = isCod ? 'Confirm COD Order' : 'Submit Order & Proof';
+    }
+
+    if (!isCod) {
+      const isInsta = selectedMethod === 'INSTAPAY';
+      const info = isInsta ? serverPayConfig?.instapay : serverPayConfig?.mobileWallet;
+
+      transferKicker.textContent = isInsta ? 'InstaPay Bank Transfer' : 'Mobile Wallet Transfer';
+      transferTitle.textContent = isInsta
+        ? 'Transfer via InstaPay & Upload Screenshot'
+        : 'Transfer via Mobile Wallet & Upload Screenshot';
+      transferDestLabel.textContent = isInsta ? 'InstaPay Account / Number' : 'Wallet Phone Number';
+
+      transferRecipient.textContent = info?.recipientName || 'Loading…';
+      transferDestination.textContent = (isInsta ? info?.destination : info?.number) || 'Loading…';
+      transferOrderRef.textContent = activeOrderRef ? `#${activeOrderRef}` : 'Assigned upon submission';
+
+      const showDevWarning = info ? !info.configured : false;
+      devNotice.hidden = !showDevWarning;
+    }
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function setProofError(msg) {
+    dropzone?.classList.toggle('has-error', Boolean(msg));
+    if (proofErrEl) proofErrEl.textContent = msg || '';
+  }
+
+  function clearStagedProof() {
+    stagedProofFile = null;
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    if (fileInput) fileInput.value = '';
+    dropzoneEmpty.hidden = false;
+    proofPreview.hidden = true;
+    proofProgressWrap.hidden = true;
+    proofProgressBar.style.width = '0%';
+    proofStatusPill.textContent = 'Ready to Upload';
+    proofStatusPill.className = 'co-proof-pill';
+    setProofError('');
+  }
+
+  function handleSelectedFile(file) {
+    setProofError('');
+    formAlert.hidden = true;
+    if (!file) return;
+
+    const maxBytes = serverPayConfig?.maxProofBytes || 5 * 1024 * 1024;
+    const extMatch = /\.(png|jpe?g|webp)$/i.test(file.name || '');
+    const mimeOk = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+
+    if (!extMatch && !mimeOk) {
+      clearStagedProof();
+      setProofError('Unsupported file format. Please select a PNG, JPG, JPEG, or WebP screenshot.');
+      return;
+    }
+    if (file.size <= 0) {
+      clearStagedProof();
+      setProofError('Selected file is empty. Please choose a valid payment screenshot.');
+      return;
+    }
+    if (file.size > maxBytes) {
+      clearStagedProof();
+      const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+      setProofError(`File is too large (${formatFileSize(file.size)}). Maximum allowed size is ${maxMb} MB.`);
+      return;
+    }
+
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    stagedProofFile = file;
+    previewObjectUrl = URL.createObjectURL(file);
+
+    proofPreviewImg.src = previewObjectUrl;
+    proofFileName.textContent = file.name || 'payment-screenshot';
+    proofFileSize.textContent = formatFileSize(file.size);
+    proofProgressWrap.hidden = true;
+    proofProgressBar.style.width = '0%';
+    proofStatusPill.textContent = 'Ready to Upload';
+    proofStatusPill.className = 'co-proof-pill';
+    dropzoneEmpty.hidden = true;
+    proofPreview.hidden = false;
   }
 
   function renderSummary() {
@@ -122,6 +285,11 @@
     const discount = origSub - subtotal;
     const delivery = units > 0 ? pricing.deliveryFee : 0;
     const total = subtotal + delivery;
+    currentTotal = total;
+
+    document.querySelectorAll('[data-live-total]').forEach(el => {
+      el.textContent = formatEGP(total);
+    });
 
     if (!cart.length) {
       summaryItemsEl.innerHTML = `
@@ -178,7 +346,13 @@
     `;
 
     submitAmountEl.textContent = units > 0 ? `${formatEGP(total)} →` : 'Add Item First';
+    if (mobileCountEl) mobileCountEl.textContent = String(units);
+    if (mobileTotalEl) {
+      const collapsed = summaryBody?.classList.contains('is-collapsed');
+      mobileTotalEl.textContent = `${formatEGP(total)} ${collapsed ? '▸' : '▾'}`;
+    }
     submitBtn.disabled = units === 0 || isSubmitting;
+    submitBtn.classList.toggle('is-loading', isSubmitting);
     saveCart();
   }
 
@@ -215,14 +389,13 @@
       if (msg) valid = false;
     }
 
-    if (data.paymentMethod === 'wallet') {
-      const walletMsg = validEgyptPhone(data.walletPhone)
-        ? ''
-        : 'Enter the Egyptian mobile wallet number (010/011/012/015).';
-      setFieldError('walletPhone', walletMsg);
-      if (walletMsg) valid = false;
+    if (selectedMethod === 'INSTAPAY' || selectedMethod === 'MOBILE_WALLET') {
+      if (!stagedProofFile) {
+        setProofError('Please upload a clear transfer screenshot showing the amount and reference number.');
+        valid = false;
+      }
     } else {
-      setFieldError('walletPhone', '');
+      setProofError('');
     }
 
     formAlert.hidden = valid;
@@ -244,67 +417,71 @@
     document.body.style.overflow = '';
   }
 
-  async function completeSandboxPayment(reference, sandboxToken, outcome) {
-    txUI.render(txCard, {
-      stage: 'processing',
-      title: 'Verifying Paymob Sandbox Confirmation…',
-      subtitle: 'Checking server HMAC signature before updating your order status.'
+  function uploadProofWithProgress(reference, uploadToken, file) {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('proof', file);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/orders/${encodeURIComponent(reference)}/proof`, true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-Requested-With', 'DVTCH-Web');
+      if (uploadToken) {
+        xhr.setRequestHeader('x-upload-token', uploadToken);
+      }
+      const token = window.DVTCHAuth?.getAccessToken?.();
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      proofProgressWrap.hidden = false;
+      proofProgressBar.style.width = '10%';
+      proofStatusPill.textContent = 'Uploading…';
+      proofStatusPill.className = 'co-proof-pill';
+
+      xhr.upload.onprogress = evt => {
+        if (evt.lengthComputable && evt.total > 0) {
+          const pct = Math.min(96, Math.round((evt.loaded / evt.total) * 100));
+          proofProgressBar.style.width = `${pct}%`;
+        }
+      };
+
+      xhr.onload = () => {
+        let payload = {};
+        try {
+          payload = JSON.parse(xhr.responseText || '{}');
+        } catch {
+          payload = {};
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          proofProgressBar.style.width = '100%';
+          proofStatusPill.textContent = 'Proof Submitted';
+          proofStatusPill.className = 'co-proof-pill is-success';
+          resolve(payload);
+        } else {
+          proofStatusPill.textContent = 'Upload Failed';
+          proofStatusPill.className = 'co-proof-pill is-error';
+          reject(new Error(payload.message || 'Unable to upload payment screenshot.'));
+        }
+      };
+
+      xhr.onerror = () => {
+        proofStatusPill.textContent = 'Upload Failed';
+        proofStatusPill.className = 'co-proof-pill is-error';
+        reject(new Error('Network error while uploading payment proof. Please retry.'));
+      };
+
+      xhr.send(formData);
     });
-    try {
-      const res = await fetch('/api/payments/sandbox-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reference, sandboxToken, outcome })
-      });
-      const result = await res.json();
-      if (!res.ok || !result.verified) {
-        throw new Error(result.message || 'Verification failed.');
-      }
-      if (result.order?.status === 'successful' && result.order?.verified) {
-        cart = [];
-        saveCart();
-        renderSummary();
-        txUI.render(txCard, {
-          stage: 'successful',
-          title: 'Payment Verified & Order Confirmed',
-          subtitle: 'Thank you for shopping with DVTCH. Your order has been verified and logged.',
-          order: result.order
-        });
-      } else {
-        txUI.render(txCard, {
-          stage: 'failed',
-          title: 'Payment Was Not Approved',
-          subtitle: 'No charge was completed. You can retry safely or choose another payment method.',
-          failureReason: result.order?.failureReason,
-          onRetry: resetForRetry,
-          onSwitchMethod: switchMethodFromError
-        });
-      }
-    } catch (err) {
-      txUI.render(txCard, {
-        stage: 'failed',
-        title: 'Verification Interrupted',
-        subtitle: 'We could not confirm this transaction with the backend.',
-        failureReason: err.message,
-        onRetry: resetForRetry,
-        onSwitchMethod: switchMethodFromError
-      });
-    } finally {
-      isSubmitting = false;
-      renderSummary();
-    }
   }
 
   function resetForRetry() {
-    idempotencyKey = window.crypto?.randomUUID ? window.crypto.randomUUID() : `idem-${Date.now()}-${Math.random()}`;
     isSubmitting = false;
     closeOverlay();
     renderSummary();
-    form.requestSubmit();
   }
 
   function switchMethodFromError() {
-    idempotencyKey = window.crypto?.randomUUID ? window.crypto.randomUUID() : `idem-${Date.now()}-${Math.random()}`;
     isSubmitting = false;
     closeOverlay();
     renderSummary();
@@ -324,84 +501,181 @@
 
     txUI.render(txCard, {
       stage: 'initiated',
-      title: 'Initiating Paymob Checkout',
-      subtitle: 'Securing your order details and calculating verified EGP totals.'
+      title: 'Saving Your Order',
+      subtitle: 'Preparing your order details and verifying totals.'
     });
 
     try {
-      await new Promise(r => window.setTimeout(r, 420));
-      const response = await fetch('/api/payments/intention', {
+      const reqOptions = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           cart,
           customer: data,
-          paymentMethod: data.paymentMethod,
+          paymentMethod: selectedMethod,
           idempotencyKey
         })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'Unable to start Paymob session.');
+      };
 
-      if (result.order?.status === 'successful' && result.order?.verified) {
+      const orderRes = window.DVTCHAuth
+        ? await window.DVTCHAuth.authFetch('/api/orders', reqOptions)
+        : await fetch('/api/orders', reqOptions);
+      const orderPayload = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) {
+        throw new Error(orderPayload.message || 'Unable to place your order.');
+      }
+
+      activeOrderRef = orderPayload.reference || orderPayload.order?.reference;
+      if (transferOrderRef && activeOrderRef) {
+        transferOrderRef.textContent = `#${activeOrderRef}`;
+      }
+
+      if (selectedMethod === 'COD') {
         cart = [];
         saveCart();
         renderSummary();
         txUI.render(txCard, {
-          stage: 'successful',
-          title: 'Order Already Confirmed',
-          subtitle: 'Duplicate submission prevented — displaying your verified order confirmation.',
-          order: result.order
+          stage: 'cod_confirmed',
+          title: 'Order Placed — Cash on Delivery',
+          subtitle: 'Thank you! Your order has been saved with Cash on Delivery and is awaiting confirmation.',
+          order: orderPayload.order,
+          whatsappFollowup: orderPayload.whatsappFollowup
         });
         isSubmitting = false;
+        renderSummary();
         return;
       }
 
-      if (result.mode === 'sandbox') {
+      let finalOrder = orderPayload.order;
+      let whatsappFollowup = orderPayload.whatsappFollowup;
+
+      if (orderPayload.proofUploadRequired) {
         txUI.render(txCard, {
           stage: 'processing',
-          title: 'Paymob Sandbox Session Ready',
-          subtitle: `Order ${result.reference} is pending verification for ${formatEGP(result.order?.pricing?.total)}.`,
-          onSandboxAction: outcome => completeSandboxPayment(result.reference, result.sandboxToken, outcome)
+          title: 'Uploading Payment Proof',
+          subtitle: 'Securely attaching your transfer screenshot to your order…',
+          order: orderPayload.order,
+          reference: activeOrderRef
         });
-        return;
+
+        const proofResult = await uploadProofWithProgress(
+          activeOrderRef,
+          orderPayload.uploadToken,
+          stagedProofFile
+        );
+        finalOrder = proofResult.order;
+        whatsappFollowup = proofResult.whatsappFollowup;
       }
 
-      if (!result.checkoutUrl) throw new Error('Paymob checkout URL was not returned.');
-      txUI.render(txCard, {
-        stage: 'processing',
-        title: 'Redirecting to Paymob Unified Checkout',
-        subtitle: 'Complete your Bank Card or Mobile Wallet authorization on Paymob. Your order stays pending until verified.'
-      });
-      window.setTimeout(() => window.location.assign(result.checkoutUrl), 800);
-    } catch (err) {
-      isSubmitting = false;
+      cart = [];
+      saveCart();
       renderSummary();
+
+      txUI.render(txCard, {
+        stage: 'transfer_submitted',
+        title: 'Order & Payment Proof Submitted',
+        subtitle: 'Your transfer screenshot is awaiting verification by our team. You can follow up on WhatsApp below.',
+        order: finalOrder,
+        whatsappFollowup
+      });
+    } catch (err) {
+      setProofError(err.message);
       txUI.render(txCard, {
         stage: 'failed',
-        title: 'Could Not Start Payment',
-        subtitle: 'Please review your details and try again.',
+        title: 'Could Not Complete Submission',
+        subtitle: 'Your order details were preserved so you can retry without creating a duplicate order.',
+        reference: activeOrderRef,
         failureReason: err.message,
-        onRetry: () => {
-          closeOverlay();
-          idempotencyKey = window.crypto?.randomUUID ? window.crypto.randomUUID() : `idem-${Date.now()}-${Math.random()}`;
-        },
+        onRetry: resetForRetry,
         onSwitchMethod: switchMethodFromError
       });
+    } finally {
+      isSubmitting = false;
+      renderSummary();
     }
   }
 
-  // Event bindings
+  // Payment method selection
   methodsMount.addEventListener('change', e => {
     const radio = e.target.closest('input[name="paymentMethod"]');
     if (!radio) return;
+    selectedMethod = radio.value;
     methodsMount.querySelectorAll('[data-method-card]').forEach(card => {
-      card.classList.toggle('is-selected', card.dataset.methodCard === radio.value);
+      card.classList.toggle('is-selected', card.dataset.methodCard === selectedMethod);
     });
-    const showWallet = radio.value === 'wallet';
-    walletPanel.hidden = !showWallet;
-    if (showWallet && !form.elements.walletPhone.value && form.elements.phone.value) {
-      form.elements.walletPhone.value = form.elements.phone.value;
+    setProofError('');
+    formAlert.hidden = true;
+    syncPaymentPanels();
+  });
+
+  // Drag & drop + file browse events
+  browseBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    fileInput?.click();
+  });
+
+  replaceProofBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    fileInput?.click();
+  });
+
+  removeProofBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    clearStagedProof();
+  });
+
+  dropzone?.addEventListener('click', e => {
+    if (e.target.closest('button')) return;
+    fileInput?.click();
+  });
+
+  dropzone?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput?.click();
+    }
+  });
+
+  fileInput?.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files[0]) {
+      handleSelectedFile(fileInput.files[0]);
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach(evtName => {
+    dropzone?.addEventListener(evtName, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('is-dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(evtName => {
+    dropzone?.addEventListener(evtName, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('is-dragover');
+    });
+  });
+
+  dropzone?.addEventListener('drop', e => {
+    const droppedFile = e.dataTransfer?.files?.[0];
+    if (droppedFile) {
+      handleSelectedFile(droppedFile);
+    }
+  });
+
+  copyDestBtn?.addEventListener('click', async () => {
+    const value = transferDestination?.textContent?.trim();
+    if (!value || value === '—') return;
+    try {
+      await navigator.clipboard.writeText(value);
+      copyDestBtn.textContent = 'Copied';
+      window.setTimeout(() => {
+        copyDestBtn.textContent = 'Copy';
+      }, 1600);
+    } catch {
+      copyDestBtn.textContent = 'Copy';
     }
   });
 
@@ -451,6 +725,38 @@
 
   form.addEventListener('submit', handleCheckoutSubmit);
 
+  mobileToggle?.addEventListener('click', () => {
+    const collapsed = summaryBody.classList.toggle('is-collapsed');
+    mobileToggle.setAttribute('aria-expanded', String(!collapsed));
+    const totalText = mobileTotalEl?.textContent?.replace(/[▾▸]/g, '').trim() || '0 EGP';
+    if (mobileTotalEl) mobileTotalEl.textContent = `${totalText} ${collapsed ? '▸' : '▾'}`;
+  });
+
   populateStaticControls();
   renderSummary();
+
+  fetch('/api/payments/config')
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => {
+      if (!data) return;
+      serverPayConfig = data;
+      renderPaymentMethodCards();
+    })
+    .catch(() => {
+      // Keep default options when offline.
+    });
+
+  if (window.DVTCHAuth) {
+    window.DVTCHAuth.ensureSession().then(user => {
+      if (!user) return;
+      const fillIfEmpty = (name, val) => {
+        const el = form.elements[name];
+        if (el && !String(el.value || '').trim() && val) el.value = val;
+      };
+      fillIfEmpty('firstName', user.firstName);
+      fillIfEmpty('lastName', user.lastName);
+      fillIfEmpty('email', user.email);
+      fillIfEmpty('phone', user.phone);
+    });
+  }
 })();

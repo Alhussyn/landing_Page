@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DVTCH — Admin Store Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/admin.css" />
+</head>
+<body>
+  <div id="admin-shell" class="ad-shell" hidden>
+    <div id="admin-backdrop" class="ad-backdrop" aria-hidden="true"></div>
+
+    <!-- Persistent Collapsible ChatGPT-Style Sidebar -->
+    <aside id="admin-sidebar" class="ad-sidebar" aria-label="Administrator navigation">
+      <div class="ad-sidebar-top">
+        <a class="ad-brand" href="#/dashboard" aria-label="DVTCH Admin Home">
+          <span class="ad-brand-mark"><img src="/creative/sources/dvtch-mark.svg" alt="" /></span>
+          <span class="ad-brand-text">
+            <span>DVTCH</span>
+            <small>STORE OS</small>
+          </span>
+        </a>
+        <button id="sidebar-collapse-btn" type="button" class="ad-collapse-btn" aria-label="Collapse sidebar" title="Collapse sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+        <button id="sidebar-mobile-close" type="button" class="ad-mobile-close" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="ad-sidebar-scroll" id="admin-nav"></nav>
+
+      <div class="ad-sidebar-foot">
+        <div class="ad-sidebar-user">
+          <span id="sidebar-avatar" class="ad-avatar">AD</span>
+          <div class="ad-sidebar-user-meta">
+            <strong id="sidebar-user-name">Administrator</strong>
+            <span id="sidebar-user-role">Admin Access</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="ad-workspace">
+      <header class="ad-header">
+        <div class="ad-header-left">
+          <button id="mobile-nav-open" type="button" class="ad-mobile-menu-btn" aria-label="Open navigation menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div class="ad-title-group">
+            <p id="header-breadcrumb" class="ad-breadcrumb">Admin / Overview</p>
+            <h1 id="header-page-title" class="ad-page-title">Dashboard</h1>
+          </div>
+        </div>
+
+        <div class="ad-header-right">
+          <form id="header-search-form" class="ad-search-box" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="header-search-input" type="search" placeholder="Find order ref or customer…" aria-label="Search orders or customers" />
+          </form>
+
+          <a class="ad-icon-btn" href="/creative/" target="_blank" rel="noopener noreferrer" title="Open live storefront" aria-label="Open live storefront">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+
+          <div class="ad-dropdown-wrap">
+            <button id="notif-toggle-btn" type="button" class="ad-icon-btn" aria-label="Notifications" aria-expanded="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span id="header-bell-count" class="ad-bell-count" data-count="0">0</span>
+            </button>
+            <div id="notif-dropdown" class="ad-dropdown" hidden>
+              <div class="ad-dropdown-head">
+                <span>Action Required</span>
+                <button id="notif-refresh-btn" type="button" class="ad-mini-btn">Refresh</button>
+              </div>
+              <div id="notif-list" style="display:grid;gap:8px;max-height:320px;overflow:auto"></div>
+            </div>
+          </div>
+
+          <div class="ad-dropdown-wrap">
+            <button id="profile-menu-btn" type="button" class="ad-profile-trigger" aria-expanded="false" aria-label="Administrator profile menu">
+              <span id="header-avatar" class="ad-avatar" style="width:30px;height:30px;font-size:11px">AD</span>
+              <span id="header-profile-name" class="ad-profile-name">Admin</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="profile-dropdown" class="ad-dropdown" style="width:240px" hidden>
+              <div class="ad-dropdown-head">
+                <span id="dropdown-admin-email" style="font-size:12px;word-break:break-all">admin@dvtch.eg</span>
+              </div>
+              <a class="ad-menu-action" href="#/profile">Administrator Profile <span>→</span></a>
+              <a class="ad-menu-action" href="/account/">Customer Portal <span>↗</span></a>
+              <button id="header-logout-btn" type="button" class="ad-menu-action is-danger">Sign Out <span>→</span></button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="ad-main" id="admin-main">
+        <div id="admin-alert" class="ad-alert" role="alert" hidden>
+          <span id="admin-alert-text"></span>
+        </div>
+        <div id="admin-view-root" style="display:grid;gap:20px;min-width:0"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Payment Proof Review Modal (Reusable across Dashboard & Orders) -->
+  <div id="proof-review-modal" class="adm-modal" role="dialog" aria-modal="true" aria-label="Review Order Payment Proof" hidden>
+    <div class="adm-modal-card">
+      <div class="adm-modal-head">
+        <div>
+          <p class="ad-breadcrumb" style="margin:0 0 4px">Payment Review</p>
+          <h2 id="review-modal-title" style="margin:0;font-size:1.15rem">Order #—</h2>
+        </div>
+        <button id="review-modal-close" type="button" class="ad-mini-btn" aria-label="Close modal">Close</button>
+      </div>
+      <div id="review-modal-meta" class="adm-review-meta"></div>
+      <div id="review-proof-box" class="adm-proof-box" hidden>
+        <img id="review-proof-img" src="" alt="Submitted payment screenshot" />
+      </div>
+      <div id="review-no-proof" class="ad-kv" hidden>
+        <small>Screenshot</small>
+        <strong>No transfer screenshot attached to this order.</strong>
+      </div>
+      <div class="adm-note-field">
+        <label for="review-note-input">Internal Verification Note (Optional)</label>
+        <input id="review-note-input" type="text" maxlength="500" placeholder="e.g. Verified InstaPay reference #12345" />
+      </div>
+      <div class="adm-modal-actions">
+        <button id="review-approve-btn" type="button" class="adm-btn-approve">Approve Payment</button>
+        <button id="review-reject-btn" type="button" class="adm-btn-reject">Reject Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/auth-client.js" defer></script>
+  <script src="/assets/js/admin-page.js" defer></script>
+</body>
+</html>

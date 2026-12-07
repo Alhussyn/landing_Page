@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DVTCH — Secure Checkout (Paymob Egypt)</title>
+  <title>DVTCH — Secure Checkout</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet" />
@@ -30,16 +30,24 @@
         <h1>Review &amp; Complete Order</h1>
       </div>
       <div class="co-step-chips">
-        <span class="is-current">1. Details &amp; Governorate</span>
-        <span>2. Paymob Payment</span>
-        <span>3. Verified Receipt</span>
+        <span class="is-current">1. Details &amp; Delivery</span>
+        <span>2. Payment Method</span>
+        <span>3. Order Confirmation</span>
       </div>
     </div>
 
     <div class="co-grid">
       <section class="co-card" aria-label="Customer and Payment Details">
         <form id="checkout-form" novalidate>
-          <h2 class="co-section-title">Contact &amp; Delivery <span>Egypt Nationwide</span></h2>
+          <h2 class="co-section-title">
+            <span class="co-title-left">
+              <span class="co-title-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              Contact Information
+            </span>
+            <span>Step 1</span>
+          </h2>
           <div class="co-form-grid">
             <div class="co-field">
               <label for="firstName">First Name</label>
@@ -61,6 +69,20 @@
               <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="010 1234 5678" />
               <span class="co-field-err"></span>
             </div>
+          </div>
+
+          <div class="co-divider"></div>
+
+          <h2 class="co-section-title">
+            <span class="co-title-left">
+              <span class="co-title-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </span>
+              Delivery Address
+            </span>
+            <span>Egypt Nationwide</span>
+          </h2>
+          <div class="co-form-grid">
             <div class="co-field">
               <label for="governorate">Governorate</label>
               <select id="governorate" name="governorate" required></select>
@@ -85,29 +107,118 @@
 
           <div class="co-divider"></div>
 
-          <h2 class="co-section-title">Payment Method <span>Paymob Egypt</span></h2>
-          <div id="payment-methods-mount" class="co-methods"></div>
+          <h2 class="co-section-title">
+            <span class="co-title-left">
+              <span class="co-title-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              Payment Method
+            </span>
+            <span>Select 1 Option</span>
+          </h2>
+          <div id="payment-methods-mount" class="co-methods" role="radiogroup" aria-label="Payment method"></div>
 
-          <div id="wallet-phone-panel" class="co-wallet-panel" hidden>
-            <div class="co-field">
-              <label for="walletPhone">Mobile Wallet Number</label>
-              <input id="walletPhone" name="walletPhone" type="tel" inputmode="tel" placeholder="010 / 011 / 012 / 015 wallet number" />
-              <span class="co-field-err"></span>
+          <div id="cod-info-panel" class="co-method-panel" hidden>
+            <div class="co-cod-box">
+              <div class="co-cod-badge">Cash on Delivery · Pay on Arrival</div>
+              <p>Pay the full total (<strong data-live-total>695 EGP</strong>) in cash when your courier arrives. You may inspect your order on delivery according to our store delivery policy. No advance transfer or screenshot is required.</p>
+            </div>
+          </div>
+
+          <div id="transfer-proof-panel" class="co-method-panel" hidden>
+            <div id="dev-payment-notice" class="co-dev-notice" hidden>
+              <strong>Development Mode Notice:</strong> Real transfer destination details are not configured in <code>.env</code> yet. Configure live InstaPay / Mobile Wallet details before production launch.
+            </div>
+
+            <div class="co-transfer-box">
+              <div class="co-transfer-head">
+                <div>
+                  <p class="co-transfer-kicker" id="transfer-kicker">Transfer Instructions</p>
+                  <h3 id="transfer-title">Send Transfer &amp; Upload Proof</h3>
+                </div>
+                <span class="co-transfer-amount" data-live-total>695 EGP</span>
+              </div>
+
+              <div class="co-transfer-grid">
+                <div class="co-transfer-kv">
+                  <small>Recipient Name</small>
+                  <strong id="transfer-recipient">—</strong>
+                </div>
+                <div class="co-transfer-kv">
+                  <small id="transfer-dest-label">Transfer Destination</small>
+                  <div class="co-copy-row">
+                    <strong id="transfer-destination">—</strong>
+                    <button type="button" id="copy-destination-btn" class="co-copy-btn">Copy</button>
+                  </div>
+                </div>
+                <div class="co-transfer-kv">
+                  <small>Exact Amount</small>
+                  <strong data-live-total>695 EGP</strong>
+                </div>
+                <div class="co-transfer-kv">
+                  <small>Order Reference</small>
+                  <strong id="transfer-order-ref">Generated upon submission</strong>
+                </div>
+              </div>
+
+              <ul class="co-transfer-checklist">
+                <li>Transfer the exact total (<strong data-live-total>695 EGP</strong>) using your app before submitting.</li>
+                <li>Your screenshot must clearly show: <strong>Transfer Amount</strong>, <strong>Transaction / Reference Number</strong>, and <strong>Transfer Confirmation</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="co-field" style="margin-top:14px">
+              <label for="proof-file-input">Upload Payment Screenshot (PNG, JPG, or WebP · Max 5 MB)</label>
+              <div id="proof-dropzone" class="co-dropzone" tabindex="0" role="button" aria-label="Upload payment screenshot">
+                <input id="proof-file-input" name="proof" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden />
+                <div class="co-dropzone-empty" id="dropzone-empty">
+                  <span class="co-dropzone-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </span>
+                  <strong>Drag &amp; drop your transfer screenshot here</strong>
+                  <span>or <button type="button" id="browse-proof-btn" class="co-browse-link">browse files</button> from your device</span>
+                </div>
+
+                <div class="co-proof-preview" id="proof-preview" hidden>
+                  <img id="proof-preview-img" src="" alt="Uploaded transfer proof preview" />
+                  <div class="co-proof-meta">
+                    <strong id="proof-file-name">screenshot.png</strong>
+                    <span id="proof-file-size">0 KB</span>
+                    <div id="proof-upload-progress" class="co-progress-wrap" hidden>
+                      <div id="proof-upload-bar" class="co-progress-bar"></div>
+                    </div>
+                    <span id="proof-status-pill" class="co-proof-pill">Ready to Upload</span>
+                    <div class="co-proof-actions">
+                      <button type="button" id="replace-proof-btn" class="co-proof-btn">Replace</button>
+                      <button type="button" id="remove-proof-btn" class="co-proof-btn is-danger">Remove</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <span id="proof-field-err" class="co-field-err"></span>
             </div>
           </div>
 
           <div id="form-alert" class="co-alert" role="alert" hidden></div>
 
           <button id="submit-payment-btn" type="submit" class="co-submit-btn">
-            <span>Proceed to Secure Payment</span>
+            <span id="submit-btn-label">Confirm COD Order</span>
             <strong id="submit-amount">695 EGP →</strong>
           </button>
         </form>
       </section>
 
       <aside class="co-summary-sticky" aria-label="Order Summary">
-        <div class="co-card">
-          <h2 class="co-section-title">Order Summary <span>-25% Active</span></h2>
+        <button type="button" id="mobile-summary-toggle" class="co-mobile-summary-toggle" aria-expanded="true" aria-controls="summary-panel-body">
+          <span>Order Summary (<span id="mobile-summary-count">0</span>)</span>
+          <strong id="mobile-summary-total">0 EGP ▾</strong>
+        </button>
+
+        <div class="co-card co-summary-collapsible" id="summary-panel-body">
+          <h2 class="co-section-title">
+            <span>Order Summary</span>
+            <span>-25% Active</span>
+          </h2>
           <div id="summary-items" class="co-items"></div>
           <div id="summary-totals" class="co-totals"></div>
         </div>
@@ -121,6 +232,7 @@
   </div>
 
   <script src="../config/store-config.js" defer></script>
+  <script src="../assets/js/auth-client.js" defer></script>
   <script src="../assets/js/transaction-ui.js" defer></script>
   <script src="checkout.js" defer></script>
 </body>

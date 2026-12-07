@@ -1,13 +1,20 @@
 require('dotenv').config();
 const crypto = require('crypto');
 const express = require('express');
-const path = require('path');
+const multer = require('multer');
 const config = require('./config/store-config');
-
-const app = express();
-const orders = new Map();
-const idempotencyIndex = new Map();
-const sandboxSecret = process.env.SANDBOX_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
+const { getDb, runInTransaction } = require('./src/db/database');
+const { getAuthConfig } = require('./src/config/auth-config');
+const { getPaymentConfig, publicPaymentConfigView } = require('./src/config/payment-config');
+const { createAuthMiddleware } = require('./src/middleware/auth-middleware');
+const { createAuthRouter } = require('./src/routes/auth-routes');
+const { createAccountRouter } = require('./src/routes/account-routes');
+const { createAdminRouter } = require('./src/routes/admin-routes');
+const { createMailService } = require('./src/services/mail-service');
+const { storeProofBuffer, deleteProofFile } = require('./src/services/proof-storage');
+const { createWhatsappFollowup, resolveWhatsappFollowup } = require('./src/services/whatsapp-service');
+const { generateOpaqueToken, hashToken } = require('./src/utils/security');
+const orderRepo = require('./src/repositories/order-repository');
 
 const requiredPaymob = [
   'PAYMOB_SECRET_KEY',
@@ -18,9 +25,6 @@ const requiredPaymob = [
   'APP_BASE_URL'
 ];
 
-app.use(express.json());
-app.use(express.static(__dirname));
-
 const clean = value => String(value ?? '').trim();
 const toInt = value => Number.parseInt(value, 10);
 
@@ -30,6 +34,60 @@ function paymobConfigured() {
 
 function sandboxAllowed() {
   return !paymobConfigured() && process.env.NODE_ENV !== 'production';
+}
+
+function publicOrderView(order) {
+  return {
+    reference: order.reference,
+    status: order.status,
+    verified: order.verified,
+    mode: order.mode,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus || (order.verified ? 'PAID' : 'UNPAID'),
+    orderStatus: order.orderStatus || (order.verified ? 'CONFIRMED' : 'PENDING_CONFIRMATION'),
+    proofStatus: order.proofStatus || 'NOT_REQUIRED',
+    proofSubmittedAt: order.proofSubmittedAt || null,
+    verifiedAt: order.verifiedAt || null,
+    verificationNote: order.verificationNote || null,
+    transactionId: order.transactionId || null,
+    failureReason: order.failureReason || null,
+    items: order.items,
+    pricing: order.pricing,
+    customer: {
+      firstName: order.customer.firstName,
+      lastName: order.customer.lastName,
+      email: order.customer.email,
+      phone: order.customer.phone,
+      governorate: order.customer.governorate,
+      city: order.customer.city,
+      address: order.customer.address
+    },
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt
+  };
+}
+
+function timingSafeHexEqual(aHex, bHex) {
+  if (!aHex || !bHex) return false;
+  const a = Buffer.from(String(aHex), 'utf8');
+  const b = Buffer.from(String(bHex), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+const VALID_PAYMENT_METHODS = new Set(['COD', 'INSTAPAY', 'MOBILE_WALLET']);
+
+function normalizePaymentMethod(raw, fallback = null) {
+  const text = clean(raw).toUpperCase();
+  if (!text && fallback) return fallback;
+  if (VALID_PAYMENT_METHODS.has(text)) return text;
+  return null;
+}
+
+function renderWhatsappFallbackHtml({ statusCode, title, message, orderReference }) {
+  const safeRef = String(orderReference || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const safeTitle = String(title).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const safeMsg = String(message).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>DVTCH — WhatsApp Follow-up (${statusCode})</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#E8E2D6;color:#17201D;font-family:'DM Sans',Arial,sans-serif"><main style="max-width:520px;width:100%;background:#FFFFFF;border:1px solid #D8D2C8;border-radius:20px;padding:32px;text-align:center"><p style="margin:0 0 8px;font:600 12px/1 monospace;letter-spacing:0.12em;text-transform:uppercase;color:#EF4F2B">DVTCH Order Support</p><h1 style="margin:0 0 12px;font-size:1.5rem">${safeTitle}</h1><p style="margin:0 0 18px;color:#45484A;line-height:1.6">${safeMsg}</p>${safeRef ? `<p style="margin:0 0 18px;font:600 14px/1.4 monospace">Order Reference: #${safeRef}</p>` : ''}<p style="margin:0 0 22px;font-size:0.9rem;color:#45484A">Customer Support: ${config.policies.support.phone} · ${config.policies.support.email}</p><a href="/creative/" style="display:inline-block;padding:12px 22px;border-radius:12px;background:#17201D;color:#FFFFFF;text-decoration:none;font-weight:600">Return to Store</a></main></body></html>`;
 }
 
 function normalizeEgyptPhone(raw) {
@@ -104,217 +162,343 @@ function verifyPaymobHmac(payload, received) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function signSandboxToken(reference, amount) {
-  return crypto.createHmac('sha256', sandboxSecret).update(`${reference}:${amount}`).digest('hex');
-}
+function createApp(options = {}) {
+  const db = options.db || getDb();
+  const authConfig = options.authConfig || getAuthConfig();
+  const paymentConfig = options.paymentConfig || getPaymentConfig();
+  const mailService = options.mailService || createMailService();
+  const authMiddleware = createAuthMiddleware(db, authConfig);
+  const sandboxSecret = process.env.SANDBOX_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
+  const app = express();
+  const uploadProofMiddleware = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: paymentConfig.maxProofBytes, files: 1 }
+  }).single('proof');
 
-function verifySandboxToken(reference, amount, token) {
-  if (!token) return false;
-  const expected = Buffer.from(signSandboxToken(reference, amount), 'utf8');
-  const actual = Buffer.from(String(token), 'utf8');
-  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-}
+  app.use(express.json({ limit: '256kb' }));
 
-function publicOrderView(order) {
-  return {
-    reference: order.reference,
-    status: order.status,
-    verified: order.verified,
-    mode: order.mode,
-    paymentMethod: order.paymentMethod,
-    transactionId: order.transactionId || null,
-    failureReason: order.failureReason || null,
-    items: order.items,
-    pricing: order.pricing,
-    customer: {
-      firstName: order.customer.firstName,
-      lastName: order.customer.lastName,
-      email: order.customer.email,
-      phone: order.customer.phone,
-      governorate: order.customer.governorate,
-      city: order.customer.city,
-      address: order.customer.address
-    },
-    createdAt: order.createdAt,
-    updatedAt: order.updatedAt
-  };
-}
-
-app.get('/api/payments/config', (_, res) => {
-  res.json({
-    mode: paymobConfigured() ? 'paymob' : sandboxAllowed() ? 'sandbox' : 'unconfigured',
-    currency: config.pricing.currency,
-    pricing: config.pricing
+  // Block direct static serving of secrets, dotfiles, SQLite files, backend code, manifests, and test suites.
+  app.use((req, res, next) => {
+    const reqPath = String(req.path || '').toLowerCase();
+    if (
+      reqPath.startsWith('/.') ||
+      reqPath === '/data' ||
+      reqPath.startsWith('/data/') ||
+      reqPath === '/src' ||
+      reqPath.startsWith('/src/') ||
+      reqPath === '/scripts' ||
+      reqPath.startsWith('/scripts/') ||
+      reqPath === '/tests' ||
+      reqPath.startsWith('/tests/') ||
+      reqPath.startsWith('/node_modules/') ||
+      reqPath === '/server.js' ||
+      reqPath === '/package.json' ||
+      reqPath === '/package-lock.json' ||
+      reqPath === '/readme.md' ||
+      reqPath === '/start-mobile-preview.ps1'
+    ) {
+      return res.status(404).send('Not found');
+    }
+    next();
   });
-});
 
-app.post('/api/payments/intention', async (req, res) => {
-  try {
-    const { cart, customer = {}, paymentMethod = 'card', idempotencyKey } = req.body || {};
-    const idemKey = clean(idempotencyKey);
+  app.use(express.static(__dirname));
+  app.use(
+    '/api/auth',
+    createAuthRouter({
+      db,
+      authConfig,
+      middleware: authMiddleware,
+      mailService,
+      appBaseUrl: options.appBaseUrl || (process.env.NODE_ENV === 'production' ? process.env.APP_BASE_URL : '')
+    })
+  );
+  app.use('/api/account', createAccountRouter({ db, middleware: authMiddleware, publicOrderView }));
+  app.use('/api/admin', createAdminRouter({ db, middleware: authMiddleware, publicOrderView, paymentConfig }));
 
-    if (idemKey && idempotencyIndex.has(idemKey)) {
-      const existingRef = idempotencyIndex.get(idemKey);
-      const existing = orders.get(existingRef);
-      if (existing && existing.status !== 'failed') {
-        return res.json({
-          duplicatePrevented: true,
-          mode: existing.mode,
-          reference: existing.reference,
-          checkoutUrl: existing.checkoutUrl || null,
-          sandboxToken: existing.mode === 'sandbox' ? signSandboxToken(existing.reference, existing.pricing.total) : null,
-          order: publicOrderView(existing)
+  function signSandboxToken(reference, amount) {
+    return crypto.createHmac('sha256', sandboxSecret).update(`${reference}:${amount}`).digest('hex');
+  }
+
+  function verifySandboxToken(reference, amount, token) {
+    if (!token) return false;
+    const expected = Buffer.from(signSandboxToken(reference, amount), 'utf8');
+    const actual = Buffer.from(String(token), 'utf8');
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  }
+
+  app.get('/api/payments/config', (_, res) => {
+    res.json({
+      mode: 'manual',
+      currency: config.pricing.currency,
+      pricing: config.pricing,
+      ...publicPaymentConfigView(paymentConfig)
+    });
+  });
+
+  function handleOrderCreation(req, res, { defaultMethod = null, successStatus = 201 } = {}) {
+    try {
+      const { cart, customer = {}, paymentMethod, idempotencyKey } = req.body || {};
+      const idemKey = clean(idempotencyKey);
+      const method = normalizePaymentMethod(paymentMethod, defaultMethod);
+
+      if (!method) {
+        return res.status(400).json({
+          message: 'Please select a supported payment method: Cash on Delivery, InstaPay Transfer, or Mobile Wallet.'
         });
       }
-    }
 
-    const pricingSummary = validateAndPriceCart(cart);
-    const firstName = clean(customer.firstName);
-    const lastName = clean(customer.lastName);
-    const email = clean(customer.email);
-    const phone = normalizeEgyptPhone(customer.phone);
-    const governorate = clean(customer.governorate);
-    const city = clean(customer.city);
-    const address = clean(customer.address);
-    const notes = clean(customer.notes);
-    const method = paymentMethod === 'wallet' ? 'wallet' : 'card';
-    const walletPhone = method === 'wallet' ? normalizeEgyptPhone(customer.walletPhone || customer.phone) : null;
-
-    if (!firstName || !lastName) throw new Error('Please enter your first and last name.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
-    if (!phone) throw new Error('Please enter a valid Egyptian mobile number (e.g. 010XXXXXXXX).');
-    if (!config.governorates.includes(governorate)) throw new Error('Please select your Egyptian governorate.');
-    if (!city) throw new Error('Please enter your city or district.');
-    if (address.length < 6) throw new Error('Please enter your full street delivery address.');
-    if (method === 'wallet' && !walletPhone) {
-      throw new Error('Please enter a valid Egyptian mobile wallet number.');
-    }
-
-    const reference = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
-    const now = new Date().toISOString();
-
-    const baseOrder = {
-      reference,
-      status: 'pending',
-      verified: false,
-      mode: paymobConfigured() ? 'paymob' : 'sandbox',
-      paymentMethod: method,
-      items: pricingSummary.items,
-      pricing: {
-        originalSubtotal: pricingSummary.originalSubtotal,
-        discountPercent: config.pricing.discountPercent,
-        discountAmount: pricingSummary.discountAmount,
-        subtotal: pricingSummary.subtotal,
-        deliveryFee: pricingSummary.deliveryFee,
-        total: pricingSummary.total
-      },
-      customer: {
-        firstName,
-        lastName,
-        email,
-        phone,
-        walletPhone,
-        governorate,
-        city,
-        address,
-        notes
-      },
-      createdAt: now,
-      updatedAt: now
-    };
-
-    if (!paymobConfigured()) {
-      if (!sandboxAllowed()) {
+      if (method === 'INSTAPAY' && !paymentConfig.instapay.available) {
         return res.status(503).json({
-          message: 'Payment gateway is not configured. Please add Paymob credentials to .env.'
+          message: 'InstaPay transfer details are not configured yet. Please choose another payment method.'
         });
       }
-      // Sandbox mode still enforces backend verification before an order can become successful.
-      orders.set(reference, baseOrder);
-      if (idemKey) idempotencyIndex.set(idemKey, reference);
-      return res.json({
-        mode: 'sandbox',
-        reference,
-        sandboxToken: signSandboxToken(reference, baseOrder.pricing.total),
-        order: publicOrderView(baseOrder)
+      if (method === 'MOBILE_WALLET' && !paymentConfig.mobileWallet.available) {
+        return res.status(503).json({
+          message: 'Mobile Wallet transfer details are not configured yet. Please choose another payment method.'
+        });
+      }
+
+      if (idemKey) {
+        const existing = orderRepo.findOrderByIdempotencyKey(db, idemKey);
+        if (existing) {
+          if (existing.userId && (!req.user || req.user.id !== existing.userId)) {
+            return res.status(403).json({ message: 'You are not authorized to access this checkout session.' });
+          }
+
+          if (existing.paymentMethod === 'COD') {
+            const whatsappFollowup = createWhatsappFollowup(db, existing.reference, paymentConfig);
+            return res.json({
+              duplicatePrevented: true,
+              mode: existing.mode,
+              reference: existing.reference,
+              proofUploadRequired: false,
+              order: publicOrderView(existing),
+              whatsappFollowup
+            });
+          }
+
+          if (existing.proofStatus === 'SUBMITTED' || existing.proofStatus === 'APPROVED') {
+            const whatsappFollowup = createWhatsappFollowup(db, existing.reference, paymentConfig);
+            return res.json({
+              duplicatePrevented: true,
+              mode: existing.mode,
+              reference: existing.reference,
+              proofUploadRequired: false,
+              order: publicOrderView(existing),
+              whatsappFollowup
+            });
+          }
+
+          // Re-issue upload token on retry without creating a duplicate order row.
+          const freshUploadToken = generateOpaqueToken(32);
+          const refreshed = orderRepo.saveOrder(db, {
+            ...existing,
+            uploadTokenHash: hashToken(freshUploadToken),
+            updatedAt: new Date().toISOString()
+          });
+          return res.json({
+            duplicatePrevented: true,
+            mode: refreshed.mode,
+            reference: refreshed.reference,
+            proofUploadRequired: true,
+            uploadToken: freshUploadToken,
+            order: publicOrderView(refreshed)
+          });
+        }
+      }
+
+      const pricingSummary = validateAndPriceCart(cart);
+      const firstName = clean(customer.firstName);
+      const lastName = clean(customer.lastName);
+      const email = clean(customer.email);
+      const phone = normalizeEgyptPhone(customer.phone);
+      const governorate = clean(customer.governorate);
+      const city = clean(customer.city);
+      const address = clean(customer.address);
+      const notes = clean(customer.notes);
+
+      if (!firstName || !lastName) throw new Error('Please enter your first and last name.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
+      if (!phone) throw new Error('Please enter a valid Egyptian mobile number (e.g. 010XXXXXXXX).');
+      if (!config.governorates.includes(governorate)) throw new Error('Please select your Egyptian governorate.');
+      if (!city) throw new Error('Please enter your city or district.');
+      if (address.length < 6) throw new Error('Please enter your full street delivery address.');
+
+      const reference = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+      const now = new Date().toISOString();
+      const isCod = method === 'COD';
+      const uploadToken = isCod ? null : generateOpaqueToken(32);
+
+      const saved = runInTransaction(db, () => {
+        const orderRecord = orderRepo.saveOrder(db, {
+          reference,
+          userId: req.user?.id || null,
+          idempotencyKey: idemKey || null,
+          status: 'pending',
+          verified: false,
+          mode: isCod ? 'cod' : 'manual_transfer',
+          paymentMethod: method,
+          paymentStatus: 'UNPAID',
+          orderStatus: isCod ? 'PENDING_CONFIRMATION' : 'AWAITING_PAYMENT_PROOF',
+          proofStatus: isCod ? 'NOT_REQUIRED' : 'REQUIRED',
+          uploadTokenHash: uploadToken ? hashToken(uploadToken) : null,
+          items: pricingSummary.items,
+          pricing: {
+            originalSubtotal: pricingSummary.originalSubtotal,
+            discountPercent: config.pricing.discountPercent,
+            discountAmount: pricingSummary.discountAmount,
+            subtotal: pricingSummary.subtotal,
+            deliveryFee: pricingSummary.deliveryFee,
+            total: pricingSummary.total
+          },
+          customer: {
+            firstName,
+            lastName,
+            email,
+            phone,
+            governorate,
+            city,
+            address,
+            notes
+          },
+          createdAt: now,
+          updatedAt: now
+        });
+
+        const whatsappFollowup = isCod ? createWhatsappFollowup(db, reference, paymentConfig) : null;
+        return { orderRecord, whatsappFollowup };
+      });
+
+      return res.status(successStatus).json({
+        mode: saved.orderRecord.mode,
+        reference: saved.orderRecord.reference,
+        proofUploadRequired: !isCod,
+        uploadToken: uploadToken || undefined,
+        order: publicOrderView(saved.orderRecord),
+        whatsappFollowup: saved.whatsappFollowup || undefined
+      });
+    } catch (error) {
+      return res.status(400).json({ message: error.message || 'Unable to place your order.' });
+    }
+  }
+
+  app.post('/api/orders', authMiddleware.optionalAuth, (req, res) => {
+    return handleOrderCreation(req, res);
+  });
+
+  app.post('/api/orders/:reference/proof', authMiddleware.optionalAuth, (req, res) => {
+    uploadProofMiddleware(req, res, uploadErr => {
+      if (uploadErr) {
+        if (uploadErr.code === 'LIMIT_FILE_SIZE') {
+          const maxMb = Math.round((paymentConfig.maxProofBytes / (1024 * 1024)) * 10) / 10;
+          return res.status(413).json({ message: `Screenshot file exceeds the ${maxMb} MB maximum size limit.` });
+        }
+        return res.status(400).json({ message: uploadErr.message || 'Unable to process uploaded file.' });
+      }
+
+      const reference = clean(req.params.reference);
+      const order = orderRepo.findOrderByReference(db, reference);
+      if (!order) {
+        return res.status(404).json({ message: 'Order reference was not found.' });
+      }
+
+      if (order.paymentMethod === 'COD') {
+        return res.status(400).json({ message: 'Payment proof is not required for Cash on Delivery orders.' });
+      }
+
+      if (order.proofStatus === 'APPROVED' || order.paymentStatus === 'PAID') {
+        return res.status(400).json({ message: 'Payment for this order has already been verified.' });
+      }
+
+      // Authorize via authenticated owner match OR order-bound upload token.
+      const providedToken = clean(req.headers['x-upload-token'] || req.body?.uploadToken);
+      const ownerAuthorized = Boolean(req.user && order.userId && req.user.id === order.userId);
+      const tokenAuthorized = Boolean(
+        providedToken && order.uploadTokenHash && timingSafeHexEqual(hashToken(providedToken), order.uploadTokenHash)
+      );
+
+      if (!ownerAuthorized && !tokenAuthorized) {
+        return res.status(403).json({ message: 'You are not authorized to attach payment proof to this order.' });
+      }
+
+      let stored = null;
+      try {
+        stored = storeProofBuffer(paymentConfig, req.file);
+        const nowIso = new Date().toISOString();
+
+        const result = runInTransaction(db, () => {
+          const updatedOrder = orderRepo.saveOrder(db, {
+            ...order,
+            status: 'pending',
+            verified: false,
+            paymentStatus: 'PENDING_VERIFICATION',
+            orderStatus: 'PENDING_VERIFICATION',
+            proofStatus: 'SUBMITTED',
+            proofFileKey: stored.fileKey,
+            proofMimeType: stored.mime,
+            proofSizeBytes: stored.size,
+            proofSubmittedAt: nowIso,
+            verifiedByUserId: null,
+            verifiedAt: null,
+            verificationNote: null,
+            failureReason: null,
+            updatedAt: nowIso
+          });
+
+          const whatsappFollowup = createWhatsappFollowup(db, updatedOrder.reference, paymentConfig);
+          return { updatedOrder, whatsappFollowup };
+        });
+
+        return res.json({
+          order: publicOrderView(result.updatedOrder),
+          whatsappFollowup: result.whatsappFollowup
+        });
+      } catch (error) {
+        if (stored?.fileKey) {
+          deleteProofFile(paymentConfig, stored.fileKey);
+        }
+        return res.status(error.status || 400).json({
+          message: error.message || 'Unable to store payment proof.'
+        });
+      }
+    });
+  });
+
+  app.get('/api/whatsapp/follow-up/:token', (req, res) => {
+    const result = resolveWhatsappFollowup(db, req.params.token, paymentConfig);
+    if (result.status === 'ok') {
+      return res.redirect(302, result.destinationUrl);
+    }
+
+    const statusMap = {
+      invalid: { code: 404, title: 'Follow-up Link Unavailable' },
+      expired: { code: 410, title: 'Follow-up Link Expired' },
+      unconfigured: { code: 503, title: 'WhatsApp Support Pending Configuration' }
+    };
+    const meta = statusMap[result.status] || { code: 400, title: 'Follow-up Link Unavailable' };
+
+    if (String(req.headers.accept || '').includes('application/json')) {
+      return res.status(meta.code).json({
+        status: result.status,
+        orderReference: result.orderReference || null,
+        message: result.message
       });
     }
 
-    const integrationId =
-      method === 'wallet'
-        ? toInt(process.env.PAYMOB_WALLET_INTEGRATION_ID)
-        : toInt(process.env.PAYMOB_CARD_INTEGRATION_ID);
-
-    if (!integrationId) {
-      throw new Error(`Paymob ${method} integration ID is not configured.`);
-    }
-
-    const paymobItems = [
-      ...pricingSummary.items.map(item => ({
-        name: `${item.name} (${item.color} / ${item.size})`,
-        amount: item.unitPrice * 100,
-        description: `Color: ${item.displayName}, Size: ${item.size}`,
-        quantity: item.quantity
-      })),
-      {
-        name: 'Nationwide Egypt Delivery',
-        amount: pricingSummary.deliveryFee * 100,
-        description: `Flat-rate shipping to ${governorate}`,
-        quantity: 1
-      }
-    ];
-
-    const response = await fetch('https://accept.paymob.com/v1/intention/', {
-      method: 'POST',
-      headers: {
-        Authorization: `Token ${process.env.PAYMOB_SECRET_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        amount: pricingSummary.total * 100,
-        currency: 'EGP',
-        payment_methods: [integrationId],
-        items: paymobItems,
-        billing_data: {
-          apartment: 'NA',
-          first_name: firstName,
-          last_name: lastName,
-          street: address,
-          building: 'NA',
-          phone_number: method === 'wallet' ? walletPhone : phone,
-          city,
-          country: 'EG',
-          email,
-          floor: 'NA',
-          state: governorate
-        },
-        special_reference: reference,
-        expiration: 3600,
-        notification_url: `${process.env.APP_BASE_URL}/api/payments/webhook`,
-        redirection_url: `${process.env.APP_BASE_URL}/payment-result.html?ref=${encodeURIComponent(reference)}`
+    return res.status(meta.code).send(
+      renderWhatsappFallbackHtml({
+        statusCode: meta.code,
+        title: meta.title,
+        message: result.message,
+        orderReference: result.orderReference
       })
-    });
+    );
+  });
 
-    const intention = await response.json();
-    if (!response.ok || !intention.client_secret) {
-      throw new Error(intention.detail || intention.message || 'Paymob could not initiate the payment session.');
-    }
-
-    const checkoutUrl = `https://accept.paymob.com/unifiedcheckout/?publicKey=${encodeURIComponent(process.env.PAYMOB_PUBLIC_KEY)}&clientSecret=${encodeURIComponent(intention.client_secret)}`;
-    const stored = { ...baseOrder, paymobOrderId: intention.id || intention.order_id || null, checkoutUrl };
-    orders.set(reference, stored);
-    if (idemKey) idempotencyIndex.set(idemKey, reference);
-
-    res.json({
-      mode: 'paymob',
-      reference,
-      checkoutUrl,
-      order: publicOrderView(stored)
-    });
-  } catch (error) {
-    res.status(400).json({ message: error.message || 'Unable to initiate payment.' });
-  }
-});
+  app.post('/api/payments/intention', authMiddleware.optionalAuth, (req, res) => {
+    return handleOrderCreation(req, res, { defaultMethod: 'COD', successStatus: 200 });
+  });
 
 // Backend-verified Paymob Sandbox test callback (never used when live Paymob is configured)
 app.post('/api/payments/sandbox-verify', (req, res) => {
@@ -323,7 +507,7 @@ app.post('/api/payments/sandbox-verify', (req, res) => {
       return res.status(403).json({ message: 'Sandbox verification is disabled in live mode.' });
     }
     const { reference, sandboxToken, outcome = 'success', failureReason } = req.body || {};
-    const order = orders.get(clean(reference));
+    const order = orderRepo.findOrderByReference(db, clean(reference));
     if (!order) {
       return res.status(404).json({ message: 'Order reference was not found.' });
     }
@@ -335,7 +519,7 @@ app.post('/api/payments/sandbox-verify', (req, res) => {
     }
 
     const isSuccess = outcome === 'success';
-    const updated = {
+    const updated = orderRepo.saveOrder(db, {
       ...order,
       status: isSuccess ? 'successful' : 'failed',
       verified: isSuccess,
@@ -347,8 +531,7 @@ app.post('/api/payments/sandbox-verify', (req, res) => {
             ? 'Mobile wallet authorization was declined or expired in sandbox test.'
             : 'Card payment was declined by issuing bank in sandbox test.'),
       updatedAt: new Date().toISOString()
-    };
-    orders.set(order.reference, updated);
+    });
     res.json({ verified: true, order: publicOrderView(updated) });
   } catch (error) {
     res.status(400).json({ message: error.message || 'Unable to verify sandbox transaction.' });
@@ -367,16 +550,14 @@ app.post('/api/payments/webhook', (req, res) => {
       transaction.order?.special_reference ||
       transaction.special_reference;
 
-    const matchedRef =
-      reference && orders.has(reference)
-        ? reference
-        : [...orders.entries()].find(([, ord]) => String(ord.paymobOrderId) === String(transaction.order?.id))?.[0];
+    const existing =
+      (reference && orderRepo.findOrderByReference(db, reference)) ||
+      orderRepo.findOrderByPaymobOrderId(db, transaction.order?.id);
 
-    if (matchedRef) {
-      const existing = orders.get(matchedRef);
+    if (existing) {
       const isSuccess = Boolean(transaction.success) && !transaction.pending;
       const status = isSuccess ? 'successful' : transaction.pending ? 'pending' : 'failed';
-      orders.set(matchedRef, {
+      orderRepo.saveOrder(db, {
         ...existing,
         status,
         verified: isSuccess,
@@ -392,12 +573,20 @@ app.post('/api/payments/webhook', (req, res) => {
 });
 
 app.get('/api/orders/:reference', (req, res) => {
-  const order = orders.get(clean(req.params.reference));
+  const order = orderRepo.findOrderByReference(db, clean(req.params.reference));
   if (!order) return res.status(404).json({ status: 'unknown' });
   res.json(publicOrderView(order));
 });
 
 app.get('/', (_, res) => res.redirect('/creative/'));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`DVTCH Storefront running at http://localhost:${PORT}`));
+  return app;
+}
+
+if (require.main === module) {
+  const app = createApp();
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => console.log(`DVTCH Storefront running at http://localhost:${PORT}`));
+}
+
+module.exports = { createApp, publicOrderView };

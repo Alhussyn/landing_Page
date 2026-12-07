@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Recover your DVTCH account password securely via email." />
+  <title>DVTCH — Forgot Password</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/auth.css" />
+</head>
+<body class="auth-page">
+  <header class="auth-header">
+    <a class="auth-back" href="/signin/">← Back to Sign In</a>
+    <a class="auth-brand" href="/creative/" aria-label="DVTCH">
+      <span class="auth-brand-badge"><img src="/creative/sources/dvtch-mark.svg" alt="" /></span>
+      <span>D<span class="dvtch-v">V</span>TCH</span>
+    </a>
+    <span class="auth-security-pill">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      Account Recovery
+    </span>
+  </header>
+
+  <main class="auth-main">
+    <div class="auth-shell">
+      <aside class="auth-brand-panel" aria-label="DVTCH Brand Showcase">
+        <img class="auth-watermark" src="/creative/sources/dvtch-mark.svg" alt="" aria-hidden="true" />
+        <div class="auth-brand-top">
+          <div class="auth-brand-lockup">
+            <span class="auth-emblem-lg"><img src="/creative/sources/dvtch-mark.svg" alt="DVTCH emblem" /></span>
+            <div class="auth-lockup-text">
+              <strong>D<span class="dvtch-v">V</span>TCH</strong>
+              <span>Clothing Company · Egypt</span>
+            </div>
+          </div>
+          <p class="auth-brand-kicker">Password Recovery</p>
+          <h2 class="auth-brand-title">Restore your <em>access</em> safely.</h2>
+          <p class="auth-brand-copy">Enter your account email address and we will send a single-use password reset link valid for 15 minutes.</p>
+        </div>
+
+        <figure class="auth-editorial-frame" style="margin:0">
+          <img src="/assets/products/black/03-street-front.jpeg" alt="DVTCH 1973 Heavyweight Hoodie in Obsidian Black" />
+          <figcaption class="auth-editorial-caption">
+            <span>1973 / SPEED 77</span>
+            <span>Drop 01 · Egypt</span>
+          </figcaption>
+        </figure>
+
+        <ul class="auth-perks">
+          <li>
+            <span class="auth-perk-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <span>Single-use expiring reset links protect your account</span>
+          </li>
+          <li>
+            <span class="auth-perk-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+            </span>
+            <span>Existing sessions are rotated cleanly after reset</span>
+          </li>
+        </ul>
+      </aside>
+
+      <section class="auth-form-panel" aria-label="Forgot Password Form">
+        <div class="auth-tabs" role="navigation" aria-label="Authentication pages">
+          <a class="auth-tab" href="/signin/">Sign In</a>
+          <a class="auth-tab" href="/signup/">Create Account</a>
+        </div>
+
+        <h1 class="auth-heading">Forgot password?</h1>
+        <p class="auth-subheading">Enter your email address below and we will send reset instructions if an account matches.</p>
+
+        <div id="recovery-alert" class="auth-alert" role="alert" hidden>
+          <span id="recovery-alert-text"></span>
+        </div>
+
+        <form id="forgot-form" class="auth-form" novalidate>
+          <div class="auth-field">
+            <label for="email">Email Address</label>
+            <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" />
+            <span class="auth-field-err"></span>
+          </div>
+
+          <button id="recovery-submit-btn" class="auth-submit" type="submit">
+            <span class="auth-spinner" aria-hidden="true"></span>
+            <span id="recovery-submit-text">Send Reset Link →</span>
+          </button>
+        </form>
+
+        <p class="auth-switch-note">
+          Remembered your password? <a href="/signin/">Back to Sign In</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/assets/js/auth-client.js" defer></script>
+  <script src="/assets/js/auth-recovery.js" defer></script>
+</body>
+</html>

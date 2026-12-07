@@ -22,20 +22,22 @@
 
   if (!reduce) {
     const parallax = document.querySelector('.parallax');
-    let scheduled = false;
-    window.addEventListener(
-      'scroll',
-      () => {
-        if (!scheduled && parallax) {
-          scheduled = true;
-          window.requestAnimationFrame(() => {
-            parallax.style.transform = `translateY(${(window.innerHeight - parallax.getBoundingClientRect().top) * 0.045}px) scale(1.06)`;
-            scheduled = false;
-          });
-        }
-      },
-      { passive: true }
-    );
+    if (parallax) {
+      let scheduled = false;
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!scheduled) {
+            scheduled = true;
+            window.requestAnimationFrame(() => {
+              parallax.style.transform = `translateY(${(window.innerHeight - parallax.getBoundingClientRect().top) * 0.045}px) scale(1.06)`;
+              scheduled = false;
+            });
+          }
+        },
+        { passive: true }
+      );
+    }
   }
 
   if (!touch && !reduce) {
@@ -46,6 +48,19 @@
       let y = window.innerHeight / 2;
       let tx = x;
       let ty = y;
+      let rafId = 0;
+
+      const follow = () => {
+        x += (tx - x) * 0.14;
+        y += (ty - y) * 0.14;
+        trail.style.transform = `translate(${x}px, ${y}px)`;
+        if (Math.abs(tx - x) > 0.5 || Math.abs(ty - y) > 0.5) {
+          rafId = window.requestAnimationFrame(follow);
+        } else {
+          rafId = 0;
+        }
+      };
+
       window.addEventListener(
         'pointermove',
         e => {
@@ -53,16 +68,31 @@
           ty = e.clientY;
           light.style.setProperty('--x', `${tx}px`);
           light.style.setProperty('--y', `${ty}px`);
+          if (!rafId && document.visibilityState === 'visible') {
+            rafId = window.requestAnimationFrame(follow);
+          }
         },
         { passive: true }
       );
-      const follow = () => {
-        x += (tx - x) * 0.12;
-        y += (ty - y) * 0.12;
-        trail.style.transform = `translate(${x}px, ${y}px)`;
-        window.requestAnimationFrame(follow);
-      };
-      follow();
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      });
     }
+  }
+
+  // Pause continuous marquee/ticker CSS animations when scrolled out of viewport.
+  const marquees = document.querySelectorAll('.marquee, .ticker');
+  if (!reduce && 'IntersectionObserver' in window && marquees.length) {
+    const mqObs = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const track = entry.target.firstElementChild;
+        if (track) track.style.animationPlayState = entry.isIntersecting ? 'running' : 'paused';
+      });
+    });
+    marquees.forEach(el => mqObs.observe(el));
   }
 })();
